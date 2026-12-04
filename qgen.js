@@ -117,7 +117,11 @@ function make(C) {
     const pool = shuffle(c.S.filter(s => { const t = tokens(s); return t.length >= 3 && t.length <= 8 && new Set(t).size >= 2; })); if (pool.length < 3) return null;
     const all = new Set(c.GS.map(x => x.en));
     for (let k = 0; k < 6; k++) {
-      const bad = pool[0], t = tokens(bad), sh = scrambleList(t).join(' ');
+      const bad = pool[0], t = tokens(bad); const term = (bad.en.match(/[.?!]$/) || [''])[0];
+      const bare = t.map((x, i) => { x = x.replace(/[.?!,]+$/, ''); return i === 0 && !/^I($|')/.test(x) ? x[0].toLowerCase() + x.slice(1) : x; });
+      let sh = ''; for (let z = 0; z < 24; z++) { sh = scrambleList(bare).join(' '); if (/^[A-Za-z]/.test(sh)) break; }
+      if (!/^[A-Za-z]/.test(sh)) { pool.push(pool.shift()); continue; }
+      sh = sh[0].toUpperCase() + sh.slice(1) + term;
       if (sh === bad.en || all.has(sh)) { pool.push(pool.shift()); continue; }
       const cards = shuffle([opt(sh, true)].concat(pool.slice(1, 3).map(x => opt(x.en, false))));
       return { kind: 'spot', key: 's:' + bad.en, say: null, prompt: '이상한 문장은?', ans: sh, cards, long: 1, orig: bad.en };

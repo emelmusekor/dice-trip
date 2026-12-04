@@ -6,6 +6,7 @@ const SPK = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3 9v6h4l5
 DT.SPK = SPK;
 function btn(cls, html, fn) { const b = el('button', cls, html); b.type = 'button'; if (fn) b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.disabled) return; DT.unlockAudio(); fn(e); }); if (fn) b.addEventListener('click', e => { if (e.detail === 0 && !b.disabled) fn(e); }); return b; }
 DT.btn = btn;
+DT.maskTok = (ch, first) => { let t = String(ch).replace(/[.?!,]+$/, ''); if (ch === first && !/^I($|')/.test(t)) t = t[0].toLowerCase() + t.slice(1); return t; };
 let pov = null, pcard = null;
 function openPanel(cls) { pov = DT.$('#pov'); pcard = DT.$('#pcard'); pcard.className = 'pcard ' + (cls || ''); pcard.innerHTML = ''; pov.classList.add('show'); return pcard; }
 DT.openPanel = openPanel;
@@ -13,12 +14,12 @@ DT.closePanel = () => { const p = DT.$('#pov'); if (p) p.classList.remove('show'
 function timerBar(card, cls) { const t = el('div', 'tbar ' + (cls || ''), '<i></i>'); card.appendChild(t); return t; }
 function autoDrive(step, first, gap) { // 자동 시험용: 게임 시간으로 일정 간격마다 한 동작
   if (!DT.AUTO || DT.AUTO === 'idle') return () => {};
-  const slow = DT.AUTO === 'slow'; let t = slow ? 2.5 + Math.random() * 2.5 : (first == null ? .5 + Math.random() * .7 : first); const un = DT.reg(dt => { t -= dt; if (t <= 0) { t = (gap || .3) * (slow ? 3 : 1); step(); } }); return un;
+  const slow = DT.SLOWISH; let t = slow ? 2.5 + Math.random() * 2.5 : (first == null ? .5 + Math.random() * .7 : first); const un = DT.reg(dt => { t -= dt; if (t <= 0) { t = (gap || .3) * (slow ? 3 : 1); step(); } }); return un;
 }
 
 /* ============ 문제 창 ============ */
 DT.askQ = function (spec, o) {
-  o = o || {}; const time = o.time || 10;
+  o = o || {}; const time = o.time || 10; DT.qn = (DT.qn || 0) + 1;
   return new Promise(resolve => {
     const card = openPanel('q k-' + spec.kind + (spec.long ? ' long' : '') + (o.cls ? ' ' + o.cls : ''));
     card.appendChild(el('div', 'tag', o.tag || '문제'));
@@ -28,9 +29,10 @@ DT.askQ = function (spec, o) {
     if (spec.pattern) body.appendChild(el('div', 'pat', spec.pattern));
     if (spec.sub) body.appendChild(el('div', 'sub', spec.sub));
     const sayBtn = spec.say ? btn('spk', SPK, () => DT.say(spec.say)) : null;
-    if (sayBtn) body.appendChild(sayBtn);
+    if (sayBtn) { const sr = el('div', 'sayrow'); sr.appendChild(sayBtn); body.appendChild(sr);
+      if (/^listen/.test(spec.kind)) { const tx = el('div', 'lstxt' + (DT.canSay() ? '' : ' show'), spec.say); const tg = btn('spk aa', 'Aa', () => tx.classList.toggle('show')); tg.setAttribute('aria-label', '글자로 보기'); sr.appendChild(tg); body.appendChild(tx); } }
     if (spec.emoji === 0 && spec.kind === 'tf') { /* 글자 모드 */ }
-    let done = false, elapsed = 0, mistakes = 0, pos = 0, unAuto = null, unTick = null;
+    let done = false, elapsed = 0, mistakes = 0, pos = 0, unAuto = null, unTick = null; const wrongQ = DT.AUTO === 'bad' || (DT.AUTO === 'mid' && Math.random() < .25);
     const bar = timerBar(card); const fill = bar.firstChild;
     let oppBar = null; if (o.opp) { oppBar = el('div', 'tbar opp', '<i></i><span>' + (o.opp.name || '') + '</span>'); card.appendChild(oppBar); }
     function end(ok, timeout, lost) {
@@ -46,24 +48,24 @@ DT.askQ = function (spec, o) {
     if (spec.cards) {
       const opts = el('div', 'opts n' + spec.cards.length + (spec.grid ? ' grid' : '') + (spec.letters ? ' letters' : '')); card.insertBefore(opts, bar);
       spec.cards.forEach(c => { const b = btn('opt' + (c.emoji ? ' emo' : ''), c.t, () => { if (done) return; DT.sfx.tap(); finishCard(b, c.ok); }); if (c.ok) b.dataset.ok = 1; opts.appendChild(b); optBtns.push(b); });
-      unAuto = autoDrive(() => { if (done) return; const m = DT.AUTO; const b = optBtns.find(x => m === 'bad' ? !x.dataset.ok : x.dataset.ok); if (b) b.dispatchEvent(new Event('pointerdown')); });
+      unAuto = autoDrive(() => { if (done) return; const b = optBtns.find(x => wrongQ ? !x.dataset.ok : x.dataset.ok); if (b) b.dispatchEvent(new Event('pointerdown')); });
     } else if (spec.kind === 'tf') {
       const pair = el('div', 'tfpair', '<div class="tfl' + (spec.emoji ? ' emo' : '') + '">' + spec.left + '</div><div class="tfeq">=</div><div class="tfr">' + spec.en + '</div>'); body.appendChild(pair);
       const row = el('div', 'tfrow'); card.insertBefore(row, bar);
       ['O', 'X'].forEach(v => { const b = btn('tfb ' + (v === 'O' ? 'yes' : 'no'), v, () => { if (done) return; DT.sfx.tap(); row.querySelectorAll('button').forEach(x => x.disabled = true); const ok = v === spec.ans; b.classList.add(ok ? 'ok' : 'no2'); end(ok, false); }); b.dataset.v = v; if (v === spec.ans) b.dataset.ok = 1; row.appendChild(b); optBtns.push(b); });
-      unAuto = autoDrive(() => { if (done) return; const b = optBtns.find(x => DT.AUTO === 'bad' ? !x.dataset.ok : x.dataset.ok); if (b) b.dispatchEvent(new Event('pointerdown')); });
+      unAuto = autoDrive(() => { if (done) return; const b = optBtns.find(x => DT.badStep() ? !x.dataset.ok : x.dataset.ok); if (b) b.dispatchEvent(new Event('pointerdown')); });
     } else if (spec.chips) {
       const isSpell = spec.kind === 'spell'; const exp = isSpell ? spec.answer.split('') : spec.answer.split(' ');
       const line = el('div', 'slots' + (isSpell ? ' sp' : '')); exp.forEach(() => { const s = el('div', 'slot', ''); line.appendChild(s); slots.push(s); }); body.appendChild(line);
       const tray = el('div', 'chips' + (isSpell ? ' sp' : '')); card.insertBefore(tray, bar);
-      spec.chips.forEach(ch => { const b = btn('ch', ch, () => {
+      spec.chips.forEach(ch => { const b = btn('ch', isSpell ? ch : DT.maskTok(ch, exp[0]), () => {
         if (done || b.disabled) return; DT.sfx.tap();
         if (ch === exp[pos]) { slots[pos].textContent = ch; slots[pos].classList.add('on'); b.disabled = true; b.classList.add('used'); pos++; if (pos >= exp.length) end(true, false); }
         else { mistakes++; b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 300); DT.sfx.bad(); if (mistakes >= 2) { b.classList.add('no'); end(false, false); } }
       }); b.dataset.t = ch; tray.appendChild(b); chipBtns.push(b); });
       let badClicks = 0;
       unAuto = autoDrive(() => { if (done) return; const left = chipBtns.filter(x => !x.disabled);
-        if (DT.AUTO === 'bad') { const w = left.find(x => x.dataset.t !== exp[pos]) || left[0]; if (w) w.dispatchEvent(new Event('pointerdown')); return; }
+        if (wrongQ) { const w = left.find(x => x.dataset.t !== exp[pos]) || left[0]; if (w) w.dispatchEvent(new Event('pointerdown')); return; }
         const b = left.find(x => x.dataset.t === exp[pos]); if (b) b.dispatchEvent(new Event('pointerdown')); }, .6, .22);
     }
     if (spec.say && /^(listen|mean|first|spell|order|qa|tf)/.test(spec.kind) && !o.noSay) setTimeout(() => DT.say(spec.say), 250);
@@ -108,13 +110,14 @@ const ck = (b, f) => btn('opt', b, f);
 /* 듣고 쏙 */
 MINI.listenTap = (d, A) => {
   let step = 0, hits = 0, locked = false, target = d.seq[0]; const dots = el('div', 'dots'); d.seq.forEach(() => dots.appendChild(el('i', ''))); A.box.appendChild(dots);
-  const row = el('div', 'mrow'); row.appendChild(btn('spk lg', SPK, () => A.say(target.en))); A.box.appendChild(row);
+  const lt = el('div', 'lstxt' + (DT.canSay() ? '' : ' show'), target.en);
+  const row = el('div', 'mrow'); row.appendChild(btn('spk lg', SPK, () => A.say(target.en))); row.appendChild(btn('spk aa', 'Aa', () => lt.classList.toggle('show'))); A.box.appendChild(row); A.box.appendChild(lt);
   const grid = el('div', 'grid g3'); A.box.appendChild(grid); const bs = [];
   d.cards.forEach((w, i) => { const b = btn('opt crd', d.mode === 'pic' ? '<span class="em">' + w.emoji + '</span>' : w.ko, () => {
     if (locked) return; locked = true; const ok = w === target; b.classList.add(ok ? 'ok' : 'no'); dots.children[step].className = ok ? 'ok' : 'no'; if (ok) { hits++; A.sfx.coin(); } else { A.sfx.bad(); bs[d.cards.indexOf(target)].classList.add('ok'); }
-    A.later(.55, () => { step++; if (step >= d.seq.length) return A.fin(ctl.score()); target = d.seq[step]; bs.forEach(x => x.className = 'opt crd'); locked = false; A.say(target.en); }); }); bs.push(b); grid.appendChild(b); });
+    A.later(.55, () => { step++; if (step >= d.seq.length) return A.fin(ctl.score()); target = d.seq[step]; lt.textContent = target.en; bs.forEach(x => x.className = 'opt crd'); locked = false; A.say(target.en); }); }); bs.push(b); grid.appendChild(b); });
   setTimeout(() => A.say(target.en), 300);
-  A.drive(() => { if (locked) return; const t = DT.AUTO === 'bad' ? bs[(d.cards.indexOf(target) + 1) % 6] : bs[d.cards.indexOf(target)]; t.dispatchEvent(new Event('pointerdown')); }, .7, .5);
+  A.drive(() => { if (locked) return; const t = DT.badStep() ? bs[(d.cards.indexOf(target) + 1) % 6] : bs[d.cards.indexOf(target)]; t.dispatchEvent(new Event('pointerdown')); }, .7, .5);
   const ctl = { score: () => thr3(hits, 5, 3, 1) }; return ctl;
 };
 
@@ -127,12 +130,12 @@ function chipGame(d, A, isSpell) {
     const it = d.items[idx]; exp = isSpell ? it.answer.split('') : it.s.en.split(' '); line.innerHTML = ''; tray.innerHTML = ''; chipBtns = []; pos = 0;
     hint.innerHTML = isSpell ? ((it.w.emoji ? '<span class="em">' + it.w.emoji + '</span> ' : '') + it.w.ko) : it.s.ko; A.say(isSpell ? it.w.en : it.s.en);
     const slots = exp.map(() => { const s = el('div', 'slot', ''); line.appendChild(s); return s; });
-    it.chips.forEach(ch => { const b = btn('ch', ch, () => { if (b.disabled) return; A.sfx.tap();
+    it.chips.forEach(ch => { const b = btn('ch', isSpell ? ch : DT.maskTok(ch, exp[0]), () => { if (b.disabled) return; A.sfx.tap();
       if (ch === exp[pos]) { slots[pos].textContent = ch; slots[pos].classList.add('on'); b.disabled = true; b.classList.add('used'); pos++; if (pos >= exp.length) { done++; dots.children[idx].className = 'ok'; A.sfx.coin(); idx++; if (idx >= total) return A.later(.3, () => A.fin(ctl.score())); A.later(.5, load); } }
       else { A.pen(3); A.sfx.bad(); b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 300); } }); b.dataset.t = ch; tray.appendChild(b); chipBtns.push(b); });
   }
   load();
-  A.drive(() => { const left = chipBtns.filter(x => !x.disabled); if (!left.length) return; const b = DT.AUTO === 'bad' ? (left.find(x => x.dataset.t !== exp[pos]) || left[0]) : left.find(x => x.dataset.t === exp[pos]); if (b) b.dispatchEvent(new Event('pointerdown')); }, .8, .22);
+  A.drive(() => { const left = chipBtns.filter(x => !x.disabled); if (!left.length) return; const b = DT.badStep() ? (left.find(x => x.dataset.t !== exp[pos]) || left[0]) : left.find(x => x.dataset.t === exp[pos]); if (b) b.dispatchEvent(new Event('pointerdown')); }, .8, .22);
   const ctl = { score: () => Math.min(3, Math.round(3 * done / total)) }; return ctl;
 }
 MINI.letterOrder = (d, A) => chipGame(d, A, true);
@@ -147,8 +150,8 @@ MINI.pairMatch = (d, A) => {
     if (selL === i) { found++; A.sfx.coin(); b.classList.add('gone'); lb.find(x => +x.dataset.i === i).classList.add('gone'); lb.forEach(x => x.classList.remove('sel')); selL = null; if (found >= d.pairs.length) A.later(.3, () => A.fin(ctl.score())); }
     else { A.pen(3); A.sfx.bad(); b.classList.add('shake'); lb.forEach(x => x.classList.remove('sel')); selL = null; setTimeout(() => b.classList.remove('shake'), 300); } }); b.dataset.i = i; R.appendChild(b); rb.push(b); });
   A.drive(() => { const i = d.pairs.findIndex((_, k) => !rb.find(x => +x.dataset.i === k).classList.contains('gone')); if (i < 0) return;
-    const l = lb.find(x => +x.dataset.i === i); if (selL !== i && DT.AUTO !== 'bad') { l.dispatchEvent(new Event('pointerdown')); return; }
-    if (DT.AUTO === 'bad') { if (selL == null) { l.dispatchEvent(new Event('pointerdown')); return; } const w = rb.find(x => !x.classList.contains('gone') && +x.dataset.i !== selL); (w || rb[0]).dispatchEvent(new Event('pointerdown')); return; }
+    const bd = DT.badStep(); const l = lb.find(x => +x.dataset.i === i); if (selL !== i && !bd) { l.dispatchEvent(new Event('pointerdown')); return; }
+    if (bd) { if (selL == null) { l.dispatchEvent(new Event('pointerdown')); return; } const w = rb.find(x => !x.classList.contains('gone') && +x.dataset.i !== selL); (w || rb[0]).dispatchEvent(new Event('pointerdown')); return; }
     rb.find(x => +x.dataset.i === i).dispatchEvent(new Event('pointerdown')); }, .7, .25);
   const ctl = { score: () => found >= 4 ? 3 : found >= 3 ? 2 : found >= 2 ? 1 : 0 }; return ctl;
 };
@@ -163,7 +166,7 @@ MINI.memory = (d, A) => {
       else { A.later(.8, () => { bs[a].classList.remove('up'); bs[z].classList.remove('up'); open = []; lock = false; }); } } }); bs.push(b); grid.appendChild(b); });
   const seen = {}; let autoI = 0;
   A.drive(() => { if (lock) return; const un = order.map((c, k) => k).filter(k => !bs[k].classList.contains('gone') && !bs[k].classList.contains('up'));
-    if (DT.AUTO === 'bad') { bs[un[0]].dispatchEvent(new Event('pointerdown')); return; }
+    if (DT.badStep()) { bs[un[0]].dispatchEvent(new Event('pointerdown')); return; }
     if (open.length === 1) { const m = un.find(k => order[k].i === order[open[0]].i && k !== open[0]); bs[m].dispatchEvent(new Event('pointerdown')); return; }
     const k = un[0]; bs[k].dispatchEvent(new Event('pointerdown')); }, .6, .35);
   const ctl = { score: () => found >= 4 ? 3 : found >= 3 ? 2 : found >= 2 ? 1 : 0 }; return ctl;
@@ -178,7 +181,7 @@ MINI.qaFire = (d, A) => {
     it.cards.forEach(c => { const b = btn('opt', c.t, () => { if (locked) return; locked = true; A.sfx.tap(); b.classList.add(c.ok ? 'ok' : 'no'); dots.children[idx].className = c.ok ? 'ok' : 'no'; if (c.ok) { hits++; A.sfx.coin(); } else { A.sfx.bad(); bs.forEach(x => { if (x.dataset.ok) x.classList.add('ok'); }); }
       A.later(.8, () => { idx++; if (idx >= d.items.length) A.fin(ctl.score()); else load(); }); }); if (c.ok) b.dataset.ok = 1; opts.appendChild(b); bs.push(b); }); }
   load();
-  A.drive(() => { if (locked) return; const b = bs.find(x => DT.AUTO === 'bad' ? !x.dataset.ok : x.dataset.ok); if (b) b.dispatchEvent(new Event('pointerdown')); }, .8, .4);
+  A.drive(() => { if (locked) return; const b = bs.find(x => DT.badStep() ? !x.dataset.ok : x.dataset.ok); if (b) b.dispatchEvent(new Event('pointerdown')); }, .8, .4);
   const ctl = { score: () => Math.min(3, hits) }; return ctl;
 };
 
@@ -192,7 +195,7 @@ MINI.fake = (d, A) => {
       if (locked) return; locked = true; A.sfx.tap(); b.classList.add(isFake ? 'ok' : 'no'); dots.children[idx].className = isFake ? 'ok' : 'no'; if (isFake) { hits++; A.sfx.coin(); } else { A.sfx.bad(); bs.forEach(x => { if (x.dataset.f) x.classList.add('ok'); }); }
       A.later(.8, () => { idx++; if (idx >= d.rounds.length) A.fin(ctl.score()); else load(); }); }); if (isFake) b.dataset.f = 1; grid.appendChild(b); bs.push(b); }); }
   load();
-  A.drive(() => { if (locked) return; const b = bs.find(x => DT.AUTO === 'bad' ? !x.dataset.f : x.dataset.f); if (b) b.dispatchEvent(new Event('pointerdown')); }, .9, .5);
+  A.drive(() => { if (locked) return; const b = bs.find(x => DT.badStep() ? !x.dataset.f : x.dataset.f); if (b) b.dispatchEvent(new Event('pointerdown')); }, .9, .5);
   const ctl = { score: () => Math.min(3, hits) }; return ctl;
 };
 
@@ -207,7 +210,7 @@ MINI.whack = (d, A) => {
     if (!h.w) return; if (h.w === target) { hits++; A.sfx.coin(); h.b.classList.add('hit'); setTimeout(() => h.b.classList.remove('hit'), 250); setTarget(d.words[(d.words.indexOf(target) + 1 + rnd(5)) % 6]); }
     else { hits = Math.max(0, hits - 1); A.sfx.bad(); h.b.classList.add('miss'); setTimeout(() => h.b.classList.remove('miss'), 250); } h.w = null; h.b.classList.remove('up'); sc.textContent = hits; }); holes.push(h); grid.appendChild(h.b); }
   const life = A.g === 4 ? 1.7 : 1.3;
-  A.drive(() => { const h = holes.find(x => x.w && ((DT.AUTO === 'bad') ? x.w !== target : x.w === target)); if (h) h.b.dispatchEvent(new Event('pointerdown')); }, .6, .22);
+  A.drive(() => { const h = holes.find(x => x.w && ((DT.badStep()) ? x.w !== target : x.w === target)); if (h) h.b.dispatchEvent(new Event('pointerdown')); }, .6, .22);
   const ctl = { score: () => thr3(hits, 5, 3, 1), tick(dt) {
     tLeft -= dt; if (tLeft <= 0) setTarget(d.words[rnd(6)]);
     holes.forEach(h => { if (h.w) { h.t -= dt; if (h.t <= 0) { h.w = null; h.b.classList.remove('up'); } } });
@@ -224,7 +227,7 @@ MINI.trueFalse = (d, A) => {
     if (ok) { hits++; A.sfx.coin(); cnt.textContent = hits + ' / ' + d.items.length; } else { A.pen(3); A.sfx.bad(); pair.classList.add('shake'); setTimeout(() => pair.classList.remove('shake'), 300); }
     locked = true; A.later(.2, () => { idx++; if (idx >= d.items.length) A.fin(ctl.score()); else load(); }); }); b.dataset.v = v; row.appendChild(b); bs.push(b); });
   load();
-  A.drive(() => { if (locked) return; const it = d.items[idx]; const want = DT.AUTO === 'bad' ? (it.ans === 'O' ? 'X' : 'O') : it.ans; bs.find(x => x.dataset.v === want).dispatchEvent(new Event('pointerdown')); }, .6, .45);
+  A.drive(() => { if (locked) return; const it = d.items[idx]; const want = DT.badStep() ? (it.ans === 'O' ? 'X' : 'O') : it.ans; bs.find(x => x.dataset.v === want).dispatchEvent(new Event('pointerdown')); }, .6, .45);
   const ctl = { score: () => thr3(hits, 6, 4, 2) }; return ctl;
 };
 

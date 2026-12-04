@@ -230,3 +230,6 @@ body.g6 .crowU{background:rgba(255,255,255,.07)}
  .pcard{gap:5px;padding:8px 12px}.qbody .bigem{font-size:46px}.opt{min-height:50px;font-size:19px}.ptxt{font-size:24px}.hole{height:70px}
  #bar{min-height:70px}#rollBtn{height:54px}
 }
+
+.lstxt{display:none;font-size:22px;font-weight:800;color:#2d3a66;margin:6px 0;text-align:center}.lstxt.show{display:block}.spk.aa{font-size:18px;font-weight:900;margin-left:8px}
+.sayrow{display:flex;justify-content:center;align-items:center;gap:10px}.sayrow .spk{margin:0}.sayrow .spk.aa{margin-left:0}

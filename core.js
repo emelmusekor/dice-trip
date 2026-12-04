@@ -19,6 +19,8 @@ window.addEventListener('unhandledrejection', e => { if (e.reason && e.reason.ab
 
 const q = DT.q = new URLSearchParams(location.search);
 DT.AUTO = q.has('auto') ? (q.get('auto') || 'good') : null;
+DT.SLOWISH = DT.AUTO === 'slow' || DT.AUTO === 'mid';
+DT.badStep = () => DT.AUTO === 'bad' || (DT.AUTO === 'mid' && Math.random() < .2);
 DT.TS = DT.AUTO ? (+q.get('ts') || 6) : 1;
 DT.paused = false; DT.RUN = 0; DT.gameTime = 0;
 const ABORT = { abort: true }; DT.ABORT = ABORT;
@@ -66,6 +68,7 @@ DT.setSnd = on => { DT.snd = on; DT.store.set('snd', on); };
 let voice = null;
 function pickVoice() { try { const v = speechSynthesis.getVoices(); voice = v.find(x => /^en[-_]US/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null; } catch (e) {} }
 try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+DT.canSay = () => { try { return !!(DT.snd && window.speechSynthesis && speechSynthesis.getVoices().length); } catch (e) { return false; } };
 DT.say = (text, rate) => {
   if (!DT.snd || !text) return; try {
     speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/＿+/g, ' blank '));
