@@ -234,3 +234,9 @@ body.g6 .crowU{background:rgba(255,255,255,.07)}
 
 .lstxt{display:none;font-size:22px;font-weight:800;color:#2d3a66;margin:6px 0;text-align:center}.lstxt.show{display:block}.spk.aa{font-size:18px;font-weight:900;margin-left:8px}
 .sayrow{display:flex;justify-content:center;align-items:center;gap:10px}.sayrow .spk{margin:0}.sayrow .spk.aa{margin-left:0}
+
+.betrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;width:100%}
+.betrow .big{flex:1 1 200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:78px;padding:6px 14px}
+.betrow .big b{font-size:26px}.betrow .big small{font-size:15px;font-weight:700;opacity:.95}
+.betrow .bt0{background:linear-gradient(#7fb4ff,#4a8cff)}
+.pcard.bet .tag{background:#ff7a1a}.pcard.bet:not(.good):not(.bad){outline:4px solid #ffb02e}

@@ -286,12 +286,19 @@ async function turn(p) {
   B.active = null;
 }
 function passDevice(p) { return new Promise(res => { const c = DT.openPanel('pass'); c.appendChild(DT.el('div', 'tag', p.name + ' 차례')); c.appendChild(DT.btn('big go', '준비!', () => { DT.closePanel(); res(); })); if (DT.AUTO) setTimeout(() => { DT.closePanel(); res(); }, 100); }); }
-async function preQ(p) { // 굴리기 전 문제: 맞히면 별 1개 + 주사위 두 개
-  const spec = nextQ(); const dbl = B.cfg.gim === 'double';
+function betPick(p) { // 굴리기 전 선택: 도전(+2★/틀리면 -1★) 또는 편하게(+1★). 영어를 믿는 만큼 건다
+  if (DT.AUTO) return Promise.resolve(DT.AUTO === 'good' ? true : DT.AUTO === 'mid' ? Math.random() < .5 : false);
+  return new Promise(res => { let fin = false; const pick = v => { if (fin) return; fin = true; un(); DT.closePanel(); res(v); };
+    const c = DT.openPanel('chance betp'); c.appendChild(DT.el('div', 'tag chn', '이번 문제는?'));
+    const row = DT.el('div', 'betrow'); row.appendChild(DT.btn('big go bt1', '<b>도전!</b><small>맞히면 +2★ · 틀리면 -1★</small>', () => { DT.sfx.tap(); pick(true); })); row.appendChild(DT.btn('big bt0', '<b>편하게</b><small>맞히면 +1★</small>', () => { DT.sfx.tap(); pick(false); })); c.appendChild(row);
+    let t = 0; const un = DT.reg(dt => { t += dt; if (t >= 7) pick(false); }); });
+}
+async function preQ(p) { // 굴리기 전 문제: 맞히면 별 1개(도전하면 2개, 틀리면 -1) + 주사위 두 개
+  const bet = p.human && !bonusMode() ? await betPick(p) : false; const spec = nextQ();
   if (!p.human) { const ok = Math.random() < p.skill; if (ok) gain(p, 1); return ok; }
-  const res = await DT.askQ(spec, { time: Math.max(5, qTime(spec) - 2), tag: spec.retry ? '한 번 더!' : '굴림 문제', cls: 'pre', praise: spec.retry ? '이제 알아요!' : '주사위 둘!' }); DT.closePanel();
+  const res = await DT.askQ(spec, { time: Math.max(5, qTime(spec) - 2), tag: spec.retry ? '한 번 더!' : bet ? '도전 문제!' : '굴림 문제', cls: 'pre' + (bet ? ' bet' : ''), praise: spec.retry ? '이제 알아요!' : bet ? '도전 성공! +2★' : '주사위 둘!' }); DT.closePanel();
   afterQ(spec, res);
-  if (res.ok) gain(p, 1);
+  if (res.ok) gain(p, bet ? 2 : 1); else if (bet) gain(p, -1);
   return res.ok;
 }
 function streakUp(p, ok) { // 연속 정답: 3·5·7번째 연속 정답마다 +1★ (영어 실력이 운을 이기게)
@@ -404,7 +411,7 @@ async function landing(p) {
 }
 async function duel(p, o) {
   toast('스피드 대결!', 800); DT.sfx.card(); await DT.sleep(500); let pw;
-  if (p.human) { const spec = nextQ(); const t = Math.random() < o.skill ? 3.2 + Math.random() * 3 : 99; const res = await DT.askQ(spec, { time: 8, tag: '대결! vs ' + o.name, cls: 'duel', opp: { name: o.name, t }, praise: '내가 먼저!' }); DT.closePanel(); pw = res.ok; streakUp(p, res.ok); if (res.ok && spec.key) markLearn(spec); }
+  if (p.human) { const spec = nextQ(); const t = Math.random() < o.skill ? 3.2 + Math.random() * 3 : 99; const res = await DT.askQ(spec, { time: 8, tag: '대결! vs ' + o.name, cls: 'duel', opp: { name: o.name, t }, praise: '내가 먼저!' }); DT.closePanel(); pw = res.ok; if (!res.lost) streakUp(p, res.ok); if (res.ok && spec.key) markLearn(spec); }
   else { pw = Math.random() < .5; await DT.sleep(300); }
   const w = pw ? p : o, l = pw ? o : p; gain(w, 1); gain(l, -1); await DT.sleep(300);
 }
