@@ -296,9 +296,10 @@ async function preQ(p) { // 굴리기 전 문제: 맞히면 별 1개 + 주사위
 }
 function streakUp(p, ok) { // 연속 정답: 3·5·7번째 연속 정답마다 +1★ (영어 실력이 운을 이기게)
   if (!p || !p.human) return;
-  if (!ok) { if (p.streak >= 3) toast('연속이 끊겼어요', 700); p.streak = 0; refreshChips(); return; }
+  B.asked = (B.asked || 0) + 1;
+  if (!ok) { B.wrong = (B.wrong || 0) + 1; if (p.streak >= 3) toast('연속이 끊겼어요', 700); p.streak = 0; refreshChips(); return; }
   p.streak = (p.streak || 0) + 1;
-  if (p.streak >= 3) { if (p.streak % 2) { gain(p, 1); toast('🔥 연속 ' + p.streak + '! +1★', 900); DT.sfx.coin(); } else toast('🔥 연속 ' + p.streak + '!', 600); }
+  if (p.streak >= 3) { gain(p, 1); toast('🔥 연속 ' + p.streak + '! +1★', 900); DT.sfx.coin(); }
   refreshChips();
 }
 function afterQ(spec, res) {
@@ -418,6 +419,9 @@ async function bossStrike() {
 /* ================= 끝내기 ================= */
 async function endBoard() {
   B.over = true; B.active = null; refreshChips(); hideDice(); setRoll(false); await DT.sleep(500);
+  if (!B.cfg.endless) { const w = B.wrong || 0, n = B.asked || 0, h0 = B.hero; // 영어 문제를 다 맞히면 마지막에 보너스: 정답이 운을 이긴다
+    const bn = n >= 6 && w === 0 ? 4 : n >= 8 && w === 1 ? 2 : 0;
+    if (bn) { sparkle(h0, 14); DT.sfx.good(); toast(w === 0 ? '전부 맞혔어요! +' + bn + '★' : '하나만 틀렸어요! +' + bn + '★', 1700); await DT.sleep(300); gain(h0, bn); B.perfect = w === 0 ? 2 : 1; await DT.sleep(1400); } }
   const ps = B.players.slice(); const order = ps.slice().sort((a, b) => (b.score - a.score) || ((b.human ? 1 : 0) - (a.human ? 1 : 0)) || (a.id - b.id));
   const hero = B.hero, rank = order.indexOf(hero) + 1, n = ps.length; let stars = (rank < n && hero.score > 0) ? [3, 2, 1][rank - 1] || 1 : 0; const win = stars > 0; const g = B.g, u = B.u, b = B.b;
   let newSticker = false, gained = 0, bestNew = false;
@@ -438,6 +442,7 @@ function showResult(r) {
   if (!B.cfg.endless) h += '<div class="rstars">' + [1, 2, 3].map(i => '<i class="' + (r.stars >= i ? 'on' : '') + '"></i>').join('') + '</div>';
   h += '<div class="rank">' + r.order.map((p, i) => '<div class="rk' + (p === r.hero ? ' me' : '') + '"><span class="no">' + (i + 1) + '</span><span class="pc" data-i="' + p.id + '"></span><span class="nm">' + p.name + '</span><b>★ ' + p.score + '</b></div>').join('') + '</div>';
   h += '<div class="rcoin">● +' + r.gained + '</div>';
+  if (B.perfect) h += '<div class="rlearn">' + (B.perfect === 2 ? '문제를 전부 맞혔어요!' : '딱 하나만 틀렸어요!') + '</div>';
   if (B.learned.length) h += '<div class="rlearn">새로 익혔어요 ' + B.learned.slice(0, 5).map(x => '<em>' + x + '</em>').join('') + (B.learned.length > 5 ? ' 외 ' + (B.learned.length - 5) : '') + '</div>';
   if (r.newSticker) h += '<div class="rstk">' + DT.stickerSVG(g, b, r.stars >= 3) + '<span>새 스티커!</span></div>';
   card.innerHTML = h; card.querySelectorAll('.pc').forEach(s => { const p = B.players[+s.dataset.i]; s.appendChild(DT.pieceCanvas(p.skin, p.hat, 34)); });
