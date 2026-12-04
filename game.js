@@ -210,24 +210,59 @@ function layoutBoard() {
   TR = Math.max(15, Math.min(L / N * .42, Math.min(W, H) * .075, 34));
   bg = document.createElement('canvas'); bg.width = W * dpr; bg.height = H * dpr; const bc = bg.getContext('2d'); bc.setTransform(dpr, 0, 0, dpr, 0, 0); DT.drawBG(bc, W, H, B.g, chOf(B.b === 19 ? 4 : B.b), B.seed);
   B.pts = pts; B.players.forEach(p => { if (!p.moving) { p.x = tilePos[p.pos][0]; p.y = tilePos[p.pos][1]; } });
+  B.amb = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), ph: Math.random() * 6.28, sp: .3 + Math.random() * .7, r: 1.5 + Math.random() * 3 }));
 }
 window.addEventListener('resize', () => { if (cur === 'play') layoutBoard(); });
-let fx = [];
+let fx = [], rings = [];
+function drawAmb(c, t) {
+  if (!B.amb) return; const ch = chOf(B.b === 19 ? 4 : B.b), g = B.g;
+  c.save(); B.amb.forEach((a, i) => { const x = a.x * W, y = a.y * H;
+    if (g === 4 && ch === 0) { // 반딧불·낙엽
+      if (i < 12) { const fx_ = x + Math.sin(t * a.sp + a.ph) * 22, fy_ = y + Math.cos(t * a.sp * .8 + a.ph) * 16, al = .35 + .5 * Math.sin(t * 2 * a.sp + a.ph) ** 2; c.globalAlpha = al; c.fillStyle = '#fff6a0'; c.beginPath(); c.arc(fx_, fy_, a.r + 1, 0, 7); c.fill(); c.globalAlpha = al * .35; c.beginPath(); c.arc(fx_, fy_, a.r * 3.2, 0, 7); c.fill(); }
+      else { const ly = (a.y + t * .02 * a.sp) % 1 * H, lx = x + Math.sin(t * a.sp + a.ph) * 26; c.globalAlpha = .75; c.fillStyle = i % 2 ? '#e8a23a' : '#d8683a'; c.save(); c.translate(lx, ly); c.rotate(t * a.sp + a.ph); c.beginPath(); c.ellipse(0, 0, 6, 3, 0, 0, 7); c.fill(); c.restore(); } }
+    else if (g === 4 && ch === 1) { const by = H - ((a.y + t * .03 * a.sp) % 1) * H; c.globalAlpha = .55; c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); c.arc(x + Math.sin(t * a.sp * 2 + a.ph) * 8, by, a.r + 2, 0, 7); c.stroke(); c.fillStyle = 'rgba(255,255,255,.25)'; c.fill(); }
+    else if (g === 4 && ch === 2) { if (i < 6) { const cx_ = ((a.x + t * .008 * a.sp) % 1.3 - .15) * W, cy_ = (.08 + a.y * .84) * H; c.globalAlpha = .5; c.fillStyle = '#fff'; [[0, 0, 26], [24, 5, 20], [-24, 5, 20], [8, -10, 18]].forEach(o => { c.beginPath(); c.arc(cx_ + o[0], cy_ + o[1], o[2], 0, 7); c.fill(); }); } else { c.globalAlpha = .4 + .6 * Math.sin(t * 3 * a.sp + a.ph) ** 2; DT.star(c, x, y, a.r + 2, '#fff4b0'); } }
+    else if (g === 4) { c.globalAlpha = .3 + .7 * Math.sin(t * 1.6 * a.sp + a.ph) ** 2; c.fillStyle = i % 3 ? '#fffbd0' : '#bfe0ff'; c.beginPath(); c.arc(x, y * .9, a.r, 0, 7); c.fill(); if (i === 0) { const f = (t * .25) % 4; if (f < 1) { c.globalAlpha = 1 - f; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(W * (1 - f * .8), H * (.05 + f * .3)); c.lineTo(W * (1 - f * .8) + 50, H * (.05 + f * .3) - 22); c.stroke(); } } }
+    else if (ch === 0) { c.globalAlpha = .25 + .75 * Math.sin(t * 2 * a.sp + a.ph) ** 2; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, a.r * .6, 0, 7); c.fill(); }
+    else if (ch === 1) { const dx = ((a.x + t * .02 * a.sp) % 1) * W; c.globalAlpha = .5; c.fillStyle = '#ffb08a'; c.beginPath(); c.arc(dx, y + Math.sin(t + a.ph) * 6, a.r * .7, 0, 7); c.fill(); }
+    else if (ch === 2) { c.globalAlpha = .3 + .5 * Math.sin(t * 1.5 * a.sp + a.ph) ** 2; c.fillStyle = i % 2 ? '#ff9aef' : '#9ab0ff'; c.beginPath(); c.arc(x + Math.sin(t * .6 * a.sp + a.ph) * 18, y + Math.cos(t * .5 * a.sp + a.ph) * 18, a.r + 1, 0, 7); c.fill(); }
+    else { const ang = a.ph + t * .25 * a.sp, rad = (1 - ((t * .05 * a.sp + a.x) % 1)) * Math.min(W, H) * .55; c.globalAlpha = .7; c.fillStyle = i % 2 ? '#c8a0ff' : '#fff'; c.beginPath(); c.arc(W / 2 + Math.cos(ang) * rad * 1.1, H / 2 + Math.sin(ang) * rad, a.r * .7, 0, 7); c.fill(); }
+  });
+  const gm = B.cfg.gim;
+  if (gm === 'bonus') B.amb.forEach((a, i) => { const y = ((a.y + t * .06 * a.sp) % 1) * H; c.globalAlpha = .5 + .5 * Math.sin(t * 5 * a.sp + a.ph) ** 2; DT.star(c, a.x * W, y, 3 + a.r * 1.4, i % 2 ? '#ffd34a' : '#fff3b0'); });
+  else if (gm === 'fog') B.amb.slice(0, 8).forEach(a => { const fx_ = ((a.x + t * .015 * a.sp) % 1.4 - .2) * W; c.globalAlpha = .22; c.fillStyle = '#e8ecf6'; c.beginPath(); c.ellipse(fx_, a.y * H, 90, 34, 0, 0, 7); c.fill(); });
+  else if (gm === 'speed') B.amb.slice(0, 10).forEach(a => { const sx = ((a.x - t * .5 * a.sp) % 1 + 1) % 1 * W; c.globalAlpha = .35; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(sx, a.y * H); c.lineTo(sx + 38, a.y * H); c.stroke(); });
+  c.restore();
+}
+function drawHub(c, t) { // 말판 한가운데: 세계 그림과 여행 진행(라운드) 점
+  const cx = W / 2, cy = H / 2, m = Math.min(W, H), hr = m * .12, g = B.g, ch = chOf(B.b === 19 ? 4 : B.b), bob = Math.sin(t * 1.6) * hr * .06;
+  c.save(); c.translate(cx, cy + bob); c.globalAlpha = .9;
+  if (g === 4) { const cols = [['#c98a46', '#7a4e24'], ['#58b86a', '#2f7a44'], ['#ffd0e0', '#e08aa8'], ['#fff6c8', '#d8c070']][ch]; c.beginPath(); c.ellipse(0, hr * .15, hr * .72, hr * .85, 0, 0, 7); c.fillStyle = cols[0]; c.fill(); c.strokeStyle = 'rgba(40,30,20,.5)'; c.lineWidth = 3; c.stroke(); c.beginPath(); c.arc(0, -hr * .35, hr * .82, Math.PI, 0); c.fillStyle = cols[1]; c.fill(); c.stroke(); c.beginPath(); c.moveTo(0, -hr * 1.15); c.lineTo(hr * .12, -hr * 1.5); c.strokeStyle = '#5a3a1a'; c.lineWidth = 5; c.stroke(); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(-hr * .3, hr * .05, hr * .12, hr * .32, .3, 0, 7); c.fill(); }
+  else { const cols = ['#8c9ac4', '#e0905a', '#c27bff', '#6a5cff'][ch]; c.rotate(-.35); c.beginPath(); c.arc(0, 0, hr * .72, 0, 7); c.fillStyle = cols; c.fill(); c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.arc(-hr * .22, -hr * .22, hr * .3, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = hr * .13; c.beginPath(); c.ellipse(0, 0, hr * 1.3, hr * .32, 0, 0, 7); c.stroke(); const mp = t * 1.2; c.fillStyle = '#9ff0ff'; c.beginPath(); c.arc(Math.cos(mp) * hr * 1.3, Math.sin(mp) * hr * .32, hr * .09, 0, 7); c.fill(); }
+  c.restore(); c.save(); c.translate(cx, cy); const R = B.R, rr = hr * 1.75;
+  for (let i = 0; i < R; i++) { const a = -Math.PI / 2 + i / R * Math.PI * 2, done = i < B.round - 1, now = i === B.round - 1 && !B.over, ps = now ? 1 + .25 * Math.sin(t * 6) : 1; c.beginPath(); c.arc(Math.cos(a) * rr, Math.sin(a) * rr, (done || B.over ? 6 : now ? 7 : 4.5) * ps, 0, 7); c.fillStyle = done || B.over ? '#ffd34a' : now ? '#fff' : 'rgba(0,0,0,.28)'; c.fill(); c.strokeStyle = now ? '#ff9a2a' : 'rgba(255,255,255,.85)'; c.lineWidth = now ? 3 : 2; c.stroke(); }
+  c.restore();
+}
 function draw(t) {
   requestAnimationFrame(draw); if (cur !== 'play' || !B || !bg) return; const c = ctx, T = DT.CHAPTERS[B.g][chOf(B.b === 19 ? 4 : B.b)];
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.drawImage(bg, 0, 0, W, H);
+  const tt = t / 1000; drawAmb(c, tt);
   // 길
   c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = TR * 2.1; c.beginPath(); tilePos.forEach((p, i) => i ? c.lineTo(p[0], p[1] + 3) : c.moveTo(p[0], p[1] + 3)); c.closePath(); c.stroke();
   c.strokeStyle = T.ground; c.lineWidth = TR * 1.9; c.beginPath(); tilePos.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke();
   // 지름길
   Object.keys(B.jumps).forEach(i => { const a = tilePos[+i], z = tilePos[B.jumps[i]]; c.setLineDash([8, 8]); c.strokeStyle = 'rgba(37,184,168,.9)'; c.lineWidth = 4; c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo((a[0] + z[0]) / 2 + (W / 2 - (a[0] + z[0]) / 2) * .25, (a[1] + z[1]) / 2 + (H / 2 - (a[1] + z[1]) / 2) * .25, z[0], z[1]); c.stroke(); c.setLineDash([]); });
+  if (B.cfg.gim !== 'boss') drawHub(c, tt);
   if (B.cfg.gim === 'boss') DT.drawBoss(c, W / 2, H / 2 - Math.min(W, H) * .02, Math.min(W, H) * .17, B.g, DT.gameTime, B.bossBlink);
   // 칸
   const fog = B.cfg.gim === 'fog';
   B.tiles.forEach((k, i) => { const [x, y] = tilePos[i]; const hid = fog && !B.reveal[i] && k !== 'S'; const col = hid ? '#8d96ad' : TILE_COL[k];
+    const pu = k === 'Q' || k === 'S' ? 1 : 1 + .05 * Math.sin(tt * 3 + i); c.save(); c.translate(x, y); c.scale(pu, pu); c.translate(-x, -y);
     c.beginPath(); c.arc(x, y + 3, TR, 0, 7); c.fillStyle = 'rgba(0,0,0,.25)'; c.fill(); c.beginPath(); c.arc(x, y, TR, 0, 7); c.fillStyle = T.tile; c.fill(); c.beginPath(); c.arc(x, y, TR * .82, 0, 7); c.fillStyle = col; c.fill();
-    c.fillStyle = '#fff'; c.font = '900 ' + Math.round(TR * (k === 'S' ? .72 : 1.0)) + 'px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(hid ? '?' : TILE_GLYPH[k], x, y + 1);
+    c.fillStyle = '#fff'; c.font = '900 ' + Math.round(TR * (k === 'S' ? .72 : 1.0)) + 'px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(hid ? '?' : TILE_GLYPH[k], x, y + 1); c.restore();
     if (!hid && B.cfg.gim === 'double' && k === 'Q') { c.strokeStyle = '#ffd34a'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, TR * .95, 0, 7); c.stroke(); } });
+  const ap = B.active; if (ap && !B.over) { const gi = ap.moving ? -1 : ap.pos; if (gi >= 0) { const [gx, gy] = tilePos[gi], gp = .5 + .5 * Math.sin(tt * 5); c.beginPath(); c.arc(gx, gy, TR * (1.15 + .2 * gp), 0, 7); c.strokeStyle = 'rgba(255,255,255,' + (.55 + .35 * gp) + ')'; c.lineWidth = 3.5; c.stroke(); } }
+  rings = rings.filter(f => f.t < 1); rings.forEach(f => { f.t += .035; c.beginPath(); c.arc(f.x, f.y, TR * (.9 + f.t * 1.6), 0, 7); c.strokeStyle = f.col; c.globalAlpha = (1 - f.t) * .9; c.lineWidth = 5 * (1 - f.t) + 1; c.stroke(); c.globalAlpha = 1; });
   // 말
   const byPos = {}; B.players.forEach(p => { (byPos[p.pos] = byPos[p.pos] || []).push(p); });
   const order = B.players.slice().sort((a, b) => a.y - b.y);
@@ -269,7 +304,7 @@ async function doSwap(p, o) { toast(p.name + ' ↔ ' + o.name, 1000); DT.sfx.car
 
 /* ================= 판 진행 ================= */
 async function runBoard() {
-  toast(B.cfg.n + (B.cfg.gim === 'bonus' ? ' · 잃는 것 없어요!' : B.cfg.gim === 'double' ? ' · 별 두 배!' : B.cfg.gim === 'fog' ? ' · 안개 속 칸' : B.cfg.gim === 'speed' ? ' · 빨리 빨리!' : B.cfg.gim === 'boss' ? ' · 보스가 나타났어요' : ''), 1500); await DT.sleep(900);
+  toast(B.cfg.n + (B.cfg.gim === 'bonus' ? ' · 잃는 것 없어요!' : B.cfg.gim === 'double' ? ' · 별 두 배!' : B.cfg.gim === 'fog' ? ' · 안개 속 칸' : B.cfg.gim === 'speed' ? ' · 빨리 빨리!' : B.cfg.gim === 'boss' ? ' · 보스가 나타났어요' : ''), 1500); await DT.sleep(600);
   for (let r = 1; r <= B.R; r++) {
     B.round = r; refreshChips();
     if (B.cfg.gim === 'boss' && (r === 3 || r === 6)) await bossStrike();
@@ -292,7 +327,7 @@ function betPick(p) { // 굴리기 전 선택: 도전(+2★/틀리면 -1★) 또
   return new Promise(res => { let fin = false; const pick = v => { if (fin) return; fin = true; un(); DT.closePanel(); res(v); };
     const c = DT.openPanel('chance betp'); c.appendChild(DT.el('div', 'tag chn', '이번 문제는?'));
     const row = DT.el('div', 'betrow'); row.appendChild(DT.btn('big go bt1', '<b>도전!</b><small>맞히면 +2★ · 틀리면 -1★</small>', () => { DT.sfx.tap(); pick(true); })); row.appendChild(DT.btn('big bt0', '<b>편하게</b><small>맞히면 +1★</small>', () => { DT.sfx.tap(); pick(false); })); c.appendChild(row);
-    let t = 0; const un = DT.reg(dt => { t += dt; if (t >= 7) pick(false); }); });
+    let t = 0; const un = DT.reg(dt => { t += dt; if (t >= 5) pick(false); }); });
 }
 async function preQ(p) { // 굴리기 전 문제: 맞히면 별 1개(도전하면 2개, 틀리면 -1) + 주사위 두 개
   const bet = p.human && !bonusMode() ? await betPick(p) : false; const spec = nextQ();
@@ -340,6 +375,7 @@ async function moveBy(p, steps) {
   for (let i = 0; i < steps; i++) { B.hopI = i; await hopTo(p, (p.pos + 1) % B.N, ms, true); }
   p.moving = false; B.reveal[p.pos] = true;
   if (p.human && steps > 0) { DT.sfx.thump(); dust(p); }
+  { const k = B.tiles[p.pos]; rings.push({ x: p.x, y: p.y, t: 0, col: p.human ? TILE_COL[k] : 'rgba(255,255,255,.8)' }); if (p.human && k !== 'Q' && k !== 'S') sparkle(p, 5); }
 }
 async function hopTo(p, idx, ms, count) {
   const x0 = p.x, y0 = p.y, [x1, y1] = tilePos[idx]; if (count) { p.dist++; if (p.human) DT.sfx.hopN(B.hopI || 0); else DT.sfx.hop(); }
