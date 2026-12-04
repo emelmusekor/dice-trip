@@ -240,3 +240,23 @@ body.g6 .crowU{background:rgba(255,255,255,.07)}
 .betrow .big b{font-size:26px}.betrow .big small{font-size:15px;font-weight:700;opacity:.95}
 .betrow .bt0{background:linear-gradient(#7fb4ff,#4a8cff)}
 .pcard.bet .tag{background:#ff7a1a}.pcard.bet:not(.good):not(.bad){outline:4px solid #ffb02e}
+
+/* 손맛(r4): 주사위 굴림·착지, 정답 터짐 */
+.die.roll{animation:tumble .32s linear infinite}
+@keyframes tumble{0%{transform:translateY(0) rotate(0)}25%{transform:translateY(-26px) rotate(90deg)}50%{transform:translateY(0) rotate(180deg)}75%{transform:translateY(-14px) rotate(270deg)}100%{transform:translateY(0) rotate(360deg)}}
+.die.land{animation:dland .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes dland{0%{transform:translateY(-60px) scale(1.5) rotate(-50deg);opacity:.6}60%{transform:translateY(0) scale(.9) rotate(6deg)}100%{transform:none}}
+#dice{align-items:center}
+.dsum{font-size:44px;font-weight:900;color:#fff;text-shadow:0 3px 0 #c8541a,0 0 10px #ffb02e;animation:pop .3s}
+.pcard.good{animation:gpop .35s}
+@keyframes gpop{0%{transform:scale(1)}40%{transform:scale(1.05)}100%{transform:scale(1)}}
+.pcard.bad{animation:shk2 .35s}
+.pcard.good .fb{animation:fbpop .4s cubic-bezier(.3,1.7,.5,1)}
+@keyframes fbpop{from{transform:scale(.3);opacity:0}}
+.pcard{position:relative}
+.burst{position:absolute;left:50%;bottom:34px;width:0;height:0;pointer-events:none}
+.burst i{position:absolute;font-style:normal;font-size:20px;animation:bst .6s ease-out forwards}
+@keyframes bst{from{transform:rotate(var(--a)) translateY(0);opacity:1}to{transform:rotate(var(--a)) translateY(-70px);opacity:0}}
+#dice{white-space:nowrap;width:max-content}
+body.g6 .pcard.good .fb{color:#7dffa6;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+body.g6 .pcard.bad .fb{color:#ff9a8a}

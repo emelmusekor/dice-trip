@@ -236,11 +236,12 @@ function draw(t) {
     DT.drawPiece(c, p.x + ox, p.y + oy - r * .35, r, p.skin, p.hat, p.z || 0); });
   fx = fx.filter(f => f.t < 1); fx.forEach(f => { f.t += .03; c.globalAlpha = 1 - f.t; DT.star(c, f.x + f.vx * f.t * 60, f.y + f.vy * f.t * 60 + 40 * f.t * f.t, 6 + 4 * (1 - f.t), f.col); c.globalAlpha = 1; });
 }
+function dust(p) { for (let i = 0; i < 7; i++) fx.push({ x: p.x, y: p.y + TR * .1, vx: (i - 3) * .6, vy: -.2 - Math.random() * .4, t: .35, col: '#fff3d0' }); }
 function sparkle(p, n) { for (let i = 0; i < (n || 6); i++) fx.push({ x: p.x, y: p.y - TR, vx: (Math.random() - .5) * 2, vy: -1 - Math.random() * 1.5, t: 0, col: ['#ffd34a', '#ff8ac0', '#7ad0ff'][i % 3] }); }
 
 /* ================= HUD ================= */
 function buildChips() { const bx = $('#chips'); bx.innerHTML = ''; B.players.forEach(p => { const c = el('div', 'chip'); c.appendChild(DT.pieceCanvas(p.skin, p.hat, 34)); c.appendChild(el('span', 'cn', p.name)); c.appendChild(el('b', 'cs', '★0')); p.chip = c; bx.appendChild(c); }); }
-function refreshChips() { B.players.forEach(p => { p.chip.querySelector('.cs').innerHTML = '★' + p.score + ((p.streak || 0) >= 2 ? ' <small class="stk">🔥' + p.streak + '</small>' : ''); p.chip.classList.toggle('act', p === B.active); }); $('#hudRound').textContent = Math.min(B.round, B.R) + ' / ' + B.R; }
+function refreshChips() { { const h = B.players.find(x => x.human); DT.curStreak = h ? (h.streak || 0) : 0; } B.players.forEach(p => { p.chip.querySelector('.cs').innerHTML = '★' + p.score + ((p.streak || 0) >= 2 ? ' <small class="stk">🔥' + p.streak + '</small>' : ''); p.chip.classList.toggle('act', p === B.active); }); $('#hudRound').textContent = Math.min(B.round, B.R) + ' / ' + B.R; }
 DT.onScore = refreshChips;
 function floatTxt(p, text, cls) { const f = el('div', 'flt ' + (cls || ''), text); f.style.left = p.x + 'px'; f.style.top = (p.y - TR * 1.6) + 'px'; stage().appendChild(f); setTimeout(() => f.remove(), 1100); }
 let toastT = null;
@@ -248,7 +249,7 @@ function toast(text, ms) { const t = $('#toast'); t.textContent = text; t.classL
 function gain(p, n, cls) { const before = p.score; p.score = Math.max(0, p.score + n); const d = p.score - before; if (d !== 0 || n !== 0) { floatTxt(p, (n > 0 ? '+' : '') + n + '★', n > 0 ? 'up' : 'dn'); if (n > 0) { sparkle(p, 6); if (p.human) DT.sfx.coin(); } } refreshChips(); }
 const PIPS = { 1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.27, .27], [.5, .5], [.73, .73]], 4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]], 5: [[.27, .27], [.73, .27], [.5, .5], [.27, .73], [.73, .73]], 6: [[.27, .22], [.27, .5], [.27, .78], [.73, .22], [.73, .5], [.73, .78]] };
 const dieSVG = n => '<svg viewBox="0 0 100 100"><rect x="5" y="5" width="90" height="90" rx="20" fill="#fff" stroke="#2d3a66" stroke-width="5"/>' + PIPS[n].map(p => '<circle cx="' + p[0] * 100 + '" cy="' + p[1] * 100 + '" r="8.5" fill="#2d3a66"/>').join('') + '</svg>';
-function showDice(a) { const d = $('#dice'); d.innerHTML = a.map(n => '<span class="die">' + dieSVG(n) + '</span>').join(''); d.classList.add('show'); }
+function showDice(a, cls, sum) { const d = $('#dice'); d.innerHTML = a.map(n => '<span class="die ' + (cls || '') + '">' + dieSVG(n) + '</span>').join('') + (sum ? '<b class="dsum">' + sum + '</b>' : ''); d.classList.add('show'); }
 function hideDice() { $('#dice').classList.remove('show'); }
 const ITEMKEYS = ['dice2', 'shield', 'swap'];
 function updateBar(p) {
@@ -327,17 +328,21 @@ async function rollFor(p, withQ) {
     setRoll(false); two = armed && p.items.dice2 > 0; if (two) { p.items.dice2--; } armed = false; updateBar(p);
   } else { two = p.items.dice2 > 0 && Math.random() < .35; if (two) p.items.dice2--; }
   const n = Math.min(3, 1 + (two ? 1 : 0) + (qok ? 1 : 0)); if (p.human) DT.sfx.roll(); const dur = p.human ? 600 : 160;
-  await DT.anim(dur, () => { if (Math.random() < .25) showDice(Array.from({ length: n }, () => 1 + rnd(6))); });
-  const a = Array.from({ length: n }, () => 1 + rnd(6)); showDice(a); await DT.sleep(p.human ? 350 : 60); const sum = a.reduce((x, y) => x + y, 0);
+  let lastF = 0; const faces = () => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6));
+  if (p.human) { showDice(faces(), 'roll'); await DT.anim(dur, t => { if (t - lastF > .11) { lastF = t; document.querySelectorAll('#dice .die').forEach(d => { d.innerHTML = dieSVG(1 + Math.floor(Math.random() * 6)); }); DT.sfx.tick(); } }); }
+  else await DT.anim(dur, () => { if (Math.random() < .25) showDice(Array.from({ length: n }, () => 1 + rnd(6))); });
+  const a = Array.from({ length: n }, () => 1 + rnd(6)); const sum = a.reduce((x, y) => x + y, 0);
+  if (p.human) { showDice(a, 'land', n > 1 ? '= ' + sum : ''); DT.sfx.thump(); shakeStage(); if (n === 3) sparkle(p, 6); await DT.sleep(480); } else { showDice(a); await DT.sleep(60); }
   return sum;
 }
 async function moveBy(p, steps) {
   hideDice(); const ms = p.human ? 150 : 45; p.moving = true;
-  for (let i = 0; i < steps; i++) await hopTo(p, (p.pos + 1) % B.N, ms, true);
+  for (let i = 0; i < steps; i++) { B.hopI = i; await hopTo(p, (p.pos + 1) % B.N, ms, true); }
   p.moving = false; B.reveal[p.pos] = true;
+  if (p.human && steps > 0) { DT.sfx.thump(); dust(p); }
 }
 async function hopTo(p, idx, ms, count) {
-  const x0 = p.x, y0 = p.y, [x1, y1] = tilePos[idx]; if (count) { p.dist++; DT.sfx.hop(); }
+  const x0 = p.x, y0 = p.y, [x1, y1] = tilePos[idx]; if (count) { p.dist++; if (p.human) DT.sfx.hopN(B.hopI || 0); else DT.sfx.hop(); }
   await DT.anim(ms, t => { p.x = x0 + (x1 - x0) * t; p.y = y0 + (y1 - y0) * t; p.z = -Math.sin(Math.PI * t) * TR * .7; }); p.z = 0; p.pos = idx; p.x = x1; p.y = y1; B.reveal[idx] = true;
   if (count && idx === 0) { gain(p, 1); toast(p.human ? '출발점 통과! +1★' : p.name + ' 출발점 통과', 700); }
 }

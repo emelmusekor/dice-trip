@@ -38,10 +38,11 @@ DT.askQ = function (spec, o) {
     function end(ok, timeout, lost) {
       if (done) return; done = true; if (unAuto) unAuto(); if (unTick) unTick();
       card.classList.add(ok ? 'good' : 'bad'); ok ? DT.sfx.good() : DT.sfx.bad();
+      if (ok) { const bu = el('div', 'burst', ['⭐','✨','⭐','✨','⭐','✨','⭐','✨'].map((c, i) => '<i style="--a:' + (i * 45) + 'deg">' + c + '</i>').join('')); card.appendChild(bu); }
       const fb = el('div', 'fb', ok ? (o.praise || '정답!') : (timeout ? (lost ? '앗, 먼저 당했어요' : '시간 끝!') : '아쉬워요')); card.appendChild(fb);
       if (!ok && spec.ans != null) card.appendChild(el('div', 'rightans', spec.kind === 'listenPic' ? spec.ans : (spec.answer || spec.ans)));
       if (!ok && spec.answer && !spec.ans) card.appendChild(el('div', 'rightans', spec.answer));
-      DT.sleep(ok ? 650 : 1500).then(() => { resolve({ ok, timeout: !!timeout, lost: !!lost }); }, () => {});
+      DT.sleep(ok ? 520 : 1500).then(() => { resolve({ ok, timeout: !!timeout, lost: !!lost }); }, () => {});
     }
     let optBtns = [], chipBtns = [], slots = [];
     const finishCard = (b, ok) => { optBtns.forEach(x => x.disabled = true); b.classList.add(ok ? 'ok' : 'no'); if (!ok) optBtns.forEach(x => { if (x.dataset.ok) x.classList.add('ok'); }); end(ok, false); };

@@ -51,7 +51,7 @@ function make(C) {
     for (let k = 0; k < 30; k++) { const r = shuffle(arr); if (r.join('\u0001') !== arr.join('\u0001')) return r; }
     return arr.slice();
   }
-  const opt = (t, ok, extra) => Object.assign({ t, ok: !!ok }, extra || {});
+  const opt = (t, ok, extra) => Object.assign({ t: typeof t === 'string' ? t.replace(/^\([^)]*\)\s*/, '') : t, ok: !!ok }, extra || {});
 
   /* ----- 문제 종류별 만들기: 못 만들면 null ----- */
   const K = {};
