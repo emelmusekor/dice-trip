@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>주사위 영어 여행</title>
+<link rel="stylesheet" href="style.css">
+</head><body class="g4">
+<div id="app">
+ <!-- 시작 -->
+ <section id="title" class="screen show">
+  <div class="deco"><i class="d1"></i><i class="d2"></i><i class="d3"></i></div>
+  <header class="top">
+   <div class="logo"><span class="dieL"><svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" rx="20" fill="#fff" stroke="#2d3a66" stroke-width="6"/><circle cx="30" cy="30" r="9" fill="#ff5a6a"/><circle cx="50" cy="50" r="9" fill="#ff5a6a"/><circle cx="70" cy="70" r="9" fill="#ff5a6a"/></svg></span><b>주사위 영어 여행</b></div>
+   <div class="tools"><span class="coinchip">● <b id="coinsT">0</b></span><button id="bMy" class="pill">내 말·가방</button><button id="bColl" class="pill">스티커</button><button class="ib sndBtn" aria-label="소리"></button></div>
+  </header>
+  <div id="gBtns" class="gradeRow">
+   <button class="gcard" data-g="4"><span class="gt">4학년</span><span class="gs">숲속 마을 여행</span><svg viewBox="0 0 120 50" class="gart"><path d="M0 50V34q30-18 60-4t60-10v30z" fill="#6cc85a"/><g fill="#3f9a48"><circle cx="22" cy="24" r="10"/><circle cx="86" cy="20" r="12"/></g><g fill="#7a5230"><rect x="20" y="30" width="4" height="12"/><rect x="84" y="28" width="4" height="14"/></g><circle cx="60" cy="14" r="7" fill="#ffd34a"/></svg></button>
+   <button class="gcard" data-g="6"><span class="gt">6학년</span><span class="gs">별빛 우주 여행</span><svg viewBox="0 0 120 50" class="gart"><circle cx="96" cy="16" r="12" fill="#b58cf0"/><ellipse cx="96" cy="16" rx="20" ry="4" fill="none" stroke="#ffd34a" stroke-width="2"/><circle cx="24" cy="30" r="8" fill="#ff8a5a"/><g fill="#fff"><circle cx="50" cy="10" r="1.5"/><circle cx="70" cy="34" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="60" cy="22" r="1"/></g></svg></button>
+  </div>
+  <div class="scrollbox"><div id="unitGrid"></div></div>
+  <footer class="foot"><span id="clHost"></span><a href="teacher.html">선생님</a><a href="https://emelmusekor.github.io/play/">다른 게임</a></footer>
+ </section>
+ <!-- 판 고르기 -->
+ <section id="stages" class="screen">
+  <div class="deco"><i class="d1"></i><i class="d2"></i></div>
+  <header class="top"><button id="stBack" class="pill">뒤로</button><div id="stTitle" class="stt"></div><div class="tools"><span class="coinchip">● <b id="stCoins">0</b></span><button id="stMy" class="pill">내 말·가방</button><button id="stColl" class="pill">스티커</button></div></header>
+  <div id="modeRow"></div>
+  <div class="scrollbox" id="stage-scroll"><div id="chapters"></div></div>
+ </section>
+ <!-- 놀이 -->
+ <section id="play" class="screen">
+  <div id="hud">
+   <div id="hudBoard"></div><div id="hudRound"></div><div id="chips"></div>
+   <button id="bPause" class="ib" aria-label="멈춤"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor"/></svg></button>
+  </div>
+  <div id="stage">
+   <canvas id="cv"></canvas>
+   <div id="dice"></div>
+   <div id="toast"></div>
+   <div id="pov" class="ov"><div id="pcard" class="pcard"></div></div>
+  </div>
+  <div id="bar"><div id="items"></div><button id="rollBtn" disabled></button></div>
+  <div id="pauseBox" class="ov"><div class="card"><h2>잠깐 멈춤</h2><button id="pResume" class="big go">계속</button><button class="pill sndBtn"></button><button id="pQuit" class="pill">나가기</button></div></div>
+  <div id="resultBox" class="ov"><div class="card" id="resCard"></div></div>
+ </section>
+ <!-- 내 말·가방 -->
+ <section id="my" class="screen">
+  <div class="deco"><i class="d1"></i><i class="d2"></i></div>
+  <header class="top"><button id="myBack" class="pill">뒤로</button><div class="stt">내 말 · 가방</div><span class="coinchip">● <b id="myCoins">0</b></span></header>
+  <div class="scrollbox"><div class="mybody">
+   <div id="myPreview"></div>
+   <h3>친구</h3><div id="skinList" class="milist"></div>
+   <h3>꾸미기</h3><div id="hatList" class="milist"></div>
+   <h3>가방</h3><div id="bagRow"></div>
+  </div></div>
+ </section>
+ <!-- 스티커 도감 -->
+ <section id="coll" class="screen">
+  <div class="deco"><i class="d1"></i><i class="d2"></i></div>
+  <header class="top"><button id="cBack" class="pill">뒤로</button><div class="stt">여행 스티커 <small id="cCount"></small></div><span></span></header>
+  <div class="scrollbox"><div id="cBody"></div></div>
+ </section>
+</div>
+<script src="classlink-config.js"></script>
+<script src="classlink.js" data-game="dt"></script>
+<script src="content.js"></script>
+<script src="qgen.js"></script>
+<script src="core.js"></script>
+<script src="art.js"></script>
+<script src="ui.js"></script>
+<script src="game.js"></script>
+</body></html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>주사위 영어 여행 선생님 안내</title>
+<style>body{font-family:"Malgun Gothic",sans-serif;max-width:780px;margin:0 auto;padding:18px;line-height:1.6;color:#2b3350;background:#f6f9ff}h1{margin:.2em 0}h2{margin-top:1.4em;border-bottom:3px solid #9cc8ff}code{background:#e3edff;padding:1px 6px;border-radius:6px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #c5d6f3;padding:4px 8px;font-size:14px;vertical-align:top}a{color:#1d4a9a}</style></head><body>
+<h1>주사위 영어 여행 선생님 안내</h1><p><a href="index.html">게임으로 돌아가기</a></p>
+<h2>한 차시(40분) 쓰는 법</h2>
+<p>학생이 <b>그날 배우는 단원 하나</b>만 골라도 40분 동안 이어서 할 수 있어요. 단원마다 말판이 18장(판 하나 2~3분) 차례로 열리고, 판마다 규칙과 문제 방식이 달라요. 4학년은 듣기·그림·첫 글자 중심의 <b>숲속 마을 여행</b>, 6학년은 문장·어순·묻고 답하기 중심의 <b>별빛 우주 여행</b>이에요.</p>
+<h2>바로 들어가는 주소</h2>
+<p>칠판에 <code>?g=4&amp;u=3</code> (4학년 3단원), <code>?g=6&amp;u=7</code> 처럼 학년(g)과 단원(u)을 붙여 주세요. 처음 들어오면 반 코드와 번호로 참여해요. 선생님 미리보기는 <code>?solo</code> 를 붙이면 기록 없이 열려요.</p>
+<h2>놀이 방법</h2>
+<p>주사위를 굴려 말판을 돌아요. 문제 칸은 맞히면 별 2개, 틀리거나 시간이 지나면 별 1개를 잃어요. 미니게임 칸(듣고 쏙·글자 줄 세우기·말 길 잇기·짝 맞추기·뒤집어 짝·대답 배달·가짜 찾기·두더지 콕·O X 번개), 찬스 카드, 함정, 가게(두 배 주사위·방패·자리 바꾸기), 지름길, 황금 칸이 있어요. 같은 칸에 두 말이 서면 스피드 대결이 열려요. 정해진 바퀴가 끝났을 때 별이 많은 순서로 등수가 정해지고 꼴찌가 아니면 판을 깨요(1등 별 3개). 손을 떼고 있으면 시간이 지나 별을 잃어 꼴찌가 돼요.</p>
+<p>혼자 하면 컴퓨터 친구 2명(4학년) 또는 3명(6학년)과 겨뤄요. 판 목록 위의 '함께'에서 둘이~넷이를 고르면 한 기기로 번갈아 해요(이때 반 기록은 1번째 학생 것만 쌓여요).</p>
+<h2>모으기와 꾸미기</h2>
+<p>판에서 모은 별이 코인이 돼요. 코인으로 말(친구)과 모자를 사서 꾸미고, 가방을 키우면 시작할 때 방패·두 배 주사위·자리 바꾸기를 들고 출발해요. 판을 깰 때마다 여행 스티커 한 장(별 3개면 금테)을 받고, 18번째 판의 보스를 이기면 '끝없는 여행'(지난 단원 섞기)이 열려요.</p>
+<h2>영어 소리</h2><p>영어는 기기의 음성으로 읽어 줘요. 소리를 끄면 읽지 않고, 음성이 없는 기기에서는 글자로만 진행돼요.</p>
+<h2>단원별 내용</h2><div id="t"></div>
+<script src="content.js"></script><script>
+let h='';for(const g of [4,6]){h+='<h3>'+g+'학년</h3><table><tr><th>단원</th><th>주제</th><th>낱말</th><th>문장</th></tr>';ENG_CONTENT['g'+g].forEach(u=>{h+='<tr><td>'+u.n+'</td><td>'+u.title+' ('+u.titleKo+')</td><td>'+u.words.length+'</td><td>'+u.sentences.length+'</td></tr>'})
+h+='</table>'}document.getElementById('t').innerHTML=h</script></body></html>
