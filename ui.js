@@ -42,7 +42,9 @@ DT.askQ = function (spec, o) {
       const fb = el('div', 'fb', ok ? (o.praise || '정답!') : (timeout ? (lost ? '앗, 먼저 당했어요' : '시간 끝!') : '아쉬워요')); card.appendChild(fb);
       if (!ok && spec.ans != null) card.appendChild(el('div', 'rightans', spec.kind === 'listenPic' ? spec.ans : (spec.answer || spec.ans)));
       if (!ok && spec.answer && !spec.ans) card.appendChild(el('div', 'rightans', spec.answer));
-      DT.sleep(ok ? 520 : 1500).then(() => { resolve({ ok, timeout: !!timeout, lost: !!lost }); }, () => {});
+      let gone = false; const go = () => { if (gone) return; gone = true; resolve({ ok, timeout: !!timeout, lost: !!lost }); };
+      DT.sleep(ok ? 520 : 1700).then(go, () => {});
+      if (!ok && !DT.AUTO) setTimeout(() => { if (!gone) card.addEventListener('pointerdown', go, { once: true }); }, 900); // 정답을 읽었으면 눌러서 바로 다음으로
     }
     let optBtns = [], chipBtns = [], slots = [];
     const finishCard = (b, ok) => { optBtns.forEach(x => x.disabled = true); b.classList.add(ok ? 'ok' : 'no'); if (!ok) optBtns.forEach(x => { if (x.dataset.ok) x.classList.add('ok'); }); end(ok, false); };

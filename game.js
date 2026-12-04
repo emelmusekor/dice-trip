@@ -362,16 +362,16 @@ async function rollFor(p, withQ) {
     await new Promise(res => { let t = 0, fin = false; const done = () => { if (fin) return; fin = true; un(); rollRes = null; res(); }; rollRes = done; const un = DT.reg(dt => { t += dt; const lim = DT.AUTO === 'idle' ? 6 : 6; if (t >= lim || (DT.AUTO && DT.AUTO !== 'idle' && t > (DT.SLOWISH ? 1.2 : .35))) done(); }); });
     setRoll(false); two = armed && p.items.dice2 > 0; if (two) { p.items.dice2--; } armed = false; updateBar(p);
   } else { two = p.items.dice2 > 0 && Math.random() < .35; if (two) p.items.dice2--; }
-  const n = Math.min(3, 1 + (two ? 1 : 0) + (qok ? 1 : 0)); if (p.human) DT.sfx.roll(); const dur = p.human ? 600 : 160;
+  const n = Math.min(3, 1 + (two ? 1 : 0) + (qok ? 1 : 0)); if (p.human) DT.sfx.roll(); const dur = p.human ? 600 : 120;
   let lastF = 0; const faces = () => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6));
   if (p.human) { showDice(faces(), 'roll'); await DT.anim(dur, t => { if (t - lastF > .11) { lastF = t; document.querySelectorAll('#dice .die').forEach(d => { d.innerHTML = dieSVG(1 + Math.floor(Math.random() * 6)); }); DT.sfx.tick(); } }); }
   else await DT.anim(dur, () => { if (Math.random() < .25) showDice(Array.from({ length: n }, () => 1 + rnd(6))); });
   const a = Array.from({ length: n }, () => 1 + rnd(6)); const sum = a.reduce((x, y) => x + y, 0);
-  if (p.human) { showDice(a, 'land', n > 1 ? '= ' + sum : ''); DT.sfx.thump(); shakeStage(); if (n === 3) sparkle(p, 6); await DT.sleep(480); } else { showDice(a); await DT.sleep(60); }
+  if (p.human) { showDice(a, 'land', n > 1 ? '= ' + sum : ''); DT.sfx.thump(); shakeStage(); if (n === 3) sparkle(p, 6); await DT.sleep(400); } else { showDice(a); await DT.sleep(60); }
   return sum;
 }
 async function moveBy(p, steps) {
-  hideDice(); const ms = p.human ? 150 : 45; p.moving = true;
+  hideDice(); const ms = p.human ? 125 : 36; p.moving = true;
   for (let i = 0; i < steps; i++) { B.hopI = i; await hopTo(p, (p.pos + 1) % B.N, ms, true); }
   p.moving = false; B.reveal[p.pos] = true;
   if (p.human && steps > 0) { DT.sfx.thump(); dust(p); }
@@ -414,7 +414,7 @@ const CARDS = [{ k: 'star2', w: 3, t: '별 비!', d: '+2★' }, { k: 'again', w:
 async function cEvent(p) {
   if (!(await tileQ(p, '찬스 문제', 'chq'))) { if (p.human) toast('찬스를 놓쳤어요', 700); else toast(p.name + ': 놓쳤어요', 300); await DT.sleep(p.human ? 300 : 40); return; }
   const bag = []; CARDS.forEach(c => { for (let i = 0; i < c.w; i++) bag.push(c); }); const card = bag[rnd(bag.length)];
-  if (p.human) { const c = DT.openPanel('chance'); c.appendChild(DT.el('div', 'tag chn', '찬스 카드')); const cd = DT.el('div', 'flip', '<div class="cf"><div class="cb">?</div><div class="cfr"><b>' + card.t + '</b><span>' + card.d + '</span></div></div>'); c.appendChild(cd); DT.sfx.card(); await DT.sleep(500); cd.classList.add('go'); await DT.sleep(1100); DT.closePanel(); }
+  if (p.human) { const c = DT.openPanel('chance'); c.appendChild(DT.el('div', 'tag chn', '찬스 카드')); const cd = DT.el('div', 'flip', '<div class="cf"><div class="cb">?</div><div class="cfr"><b>' + card.t + '</b><span>' + card.d + '</span></div></div>'); c.appendChild(cd); DT.sfx.card(); await DT.sleep(420); cd.classList.add('go'); await DT.sleep(900); DT.closePanel(); }
   else { toast(p.name + ': ' + card.t, 400); await DT.sleep(60); }
   if (card.k === 'star2') gain(p, 2); if (card.k === 'bag') gain(p, 3); if (card.k === 'again') B.extra = true;
   if (card.k === 'gift') { if (p.items.shield < maxItem()) p.items.shield++; else gain(p, 1); updateBar(p.human ? p : null); }
