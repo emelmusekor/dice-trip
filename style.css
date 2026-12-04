@@ -76,6 +76,7 @@ body.g4 #hud{background:rgba(255,255,255,.45)}
 .chip canvas{margin-top:-2px}.chip .cn{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip.act{border-color:#ffd34a;box-shadow:0 0 0 2px rgba(255,211,74,.4)}
 .chip .cs{color:#e08a00}body.g6 .chip .cs{color:#ffd34a}
+.chip .stk{font-size:.8em;color:#ff7a3a;font-weight:900}
 #stage{flex:1;position:relative;overflow:hidden;min-height:0}
 #cv{position:absolute;inset:0;display:block}
 #stage.shk{animation:shk .4s}

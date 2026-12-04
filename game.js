@@ -240,7 +240,7 @@ function sparkle(p, n) { for (let i = 0; i < (n || 6); i++) fx.push({ x: p.x, y:
 
 /* ================= HUD ================= */
 function buildChips() { const bx = $('#chips'); bx.innerHTML = ''; B.players.forEach(p => { const c = el('div', 'chip'); c.appendChild(DT.pieceCanvas(p.skin, p.hat, 34)); c.appendChild(el('span', 'cn', p.name)); c.appendChild(el('b', 'cs', '★0')); p.chip = c; bx.appendChild(c); }); }
-function refreshChips() { B.players.forEach(p => { p.chip.querySelector('.cs').textContent = '★' + p.score; p.chip.classList.toggle('act', p === B.active); }); $('#hudRound').textContent = Math.min(B.round, B.R) + ' / ' + B.R; }
+function refreshChips() { B.players.forEach(p => { p.chip.querySelector('.cs').innerHTML = '★' + p.score + ((p.streak || 0) >= 2 ? ' <small class="stk">🔥' + p.streak + '</small>' : ''); p.chip.classList.toggle('act', p === B.active); }); $('#hudRound').textContent = Math.min(B.round, B.R) + ' / ' + B.R; }
 DT.onScore = refreshChips;
 function floatTxt(p, text, cls) { const f = el('div', 'flt ' + (cls || ''), text); f.style.left = p.x + 'px'; f.style.top = (p.y - TR * 1.6) + 'px'; stage().appendChild(f); setTimeout(() => f.remove(), 1100); }
 let toastT = null;
@@ -294,7 +294,15 @@ async function preQ(p) { // 굴리기 전 문제: 맞히면 별 1개 + 주사위
   if (res.ok) gain(p, 1);
   return res.ok;
 }
+function streakUp(p, ok) { // 연속 정답: 3·5·7번째 연속 정답마다 +1★ (영어 실력이 운을 이기게)
+  if (!p || !p.human) return;
+  if (!ok) { if (p.streak >= 3) toast('연속이 끊겼어요', 700); p.streak = 0; refreshChips(); return; }
+  p.streak = (p.streak || 0) + 1;
+  if (p.streak >= 3) { if (p.streak % 2) { gain(p, 1); toast('🔥 연속 ' + p.streak + '! +1★', 900); DT.sfx.coin(); } else toast('🔥 연속 ' + p.streak + '!', 600); }
+  refreshChips();
+}
 function afterQ(spec, res) {
+  streakUp(B.active, res.ok);
   if (res.ok) { if (spec.key) markLearn(spec); if (spec.retry) B.redo++; }
   else if (spec.key && !spec.retry && /^(w|s):/.test(spec.key) && spec.kind !== 'spot') B.missed.push({ key: spec.key, kind: spec.kind, u: spec.u || B.u, at: B.qTurn });
 }
@@ -340,6 +348,7 @@ async function qEvent(p) {
   const spec = p.human ? nextQ() : null;
   if (!p.human) { await DT.sleep(60); const ok = Math.random() < p.skill; gain(p, ok ? win : lose); await DT.sleep(60); return; }
   const res = await DT.askQ(spec, { time: qTime(spec), tag: spec.retry ? '한 번 더!' : dbl ? '별 두 배 문제' : '문제', cls: dbl ? 'dbl' : '', praise: spec.retry ? '이제 알아요!' : '정답!' }); DT.closePanel();
+  streakUp(p, res.ok);
   if (res.ok) { gain(p, win); if (spec.key && !p.mastSkip) markLearn(spec); } else { gain(p, lose); if (spec.key && !spec.retry && /^(w|s):/.test(spec.key) && spec.kind !== 'spot') B.missed.push({ key: spec.key, kind: spec.kind, u: spec.u || B.u, at: B.qTurn }); }
   if (res.ok && spec.retry) B.redo++;
   await DT.sleep(200);
@@ -394,14 +403,14 @@ async function landing(p) {
 }
 async function duel(p, o) {
   toast('스피드 대결!', 800); DT.sfx.card(); await DT.sleep(500); let pw;
-  if (p.human) { const spec = nextQ(); const t = Math.random() < o.skill ? 3.2 + Math.random() * 3 : 99; const res = await DT.askQ(spec, { time: 8, tag: '대결! vs ' + o.name, cls: 'duel', opp: { name: o.name, t }, praise: '내가 먼저!' }); DT.closePanel(); pw = res.ok; if (res.ok && spec.key) markLearn(spec); }
+  if (p.human) { const spec = nextQ(); const t = Math.random() < o.skill ? 3.2 + Math.random() * 3 : 99; const res = await DT.askQ(spec, { time: 8, tag: '대결! vs ' + o.name, cls: 'duel', opp: { name: o.name, t }, praise: '내가 먼저!' }); DT.closePanel(); pw = res.ok; streakUp(p, res.ok); if (res.ok && spec.key) markLearn(spec); }
   else { pw = Math.random() < .5; await DT.sleep(300); }
   const w = pw ? p : o, l = pw ? o : p; gain(w, 1); gain(l, -1); await DT.sleep(300);
 }
 async function bossStrike() {
   B.bossBlink = 1; toast(B.g === 4 ? '으르렁! 곰 대장의 번개!' : '위잉! 블랙홀 번개!', 1500); DT.sfx.boom(); shakeStage(); await DT.sleep(1100);
   for (const p of B.players) { B.active = p; refreshChips();
-    if (p.human) { const spec = nextQ(); const res = await DT.askQ(spec, { time: 6, tag: '보스 번개!', cls: 'boss', praise: '막아 냈어요!' }); DT.closePanel(); if (res.ok) { gain(p, 2); if (spec.key) markLearn(spec); } else if (p.items.shield > 0) { p.items.shield--; floatTxt(p, '방패!', 'up'); } else gain(p, -2); await DT.sleep(300); }
+    if (p.human) { const spec = nextQ(); const res = await DT.askQ(spec, { time: 6, tag: '보스 번개!', cls: 'boss', praise: '막아 냈어요!' }); DT.closePanel(); streakUp(p, res.ok); if (res.ok) { gain(p, 2); if (spec.key) markLearn(spec); } else if (p.items.shield > 0) { p.items.shield--; floatTxt(p, '방패!', 'up'); } else gain(p, -2); await DT.sleep(300); }
     else { if (Math.random() < p.skill) gain(p, 2); else if (p.items.shield > 0) p.items.shield--; else gain(p, -2); await DT.sleep(200); } }
   B.active = null; B.bossBlink = 0; updateBar(B.hero);
 }
@@ -409,7 +418,7 @@ async function bossStrike() {
 /* ================= 끝내기 ================= */
 async function endBoard() {
   B.over = true; B.active = null; refreshChips(); hideDice(); setRoll(false); await DT.sleep(500);
-  const ps = B.players.slice(); const order = ps.slice().sort((a, b) => (b.score - a.score) || ((a.human ? 1 : 0) - (b.human ? 1 : 0)) || (a.id - b.id));
+  const ps = B.players.slice(); const order = ps.slice().sort((a, b) => (b.score - a.score) || ((b.human ? 1 : 0) - (a.human ? 1 : 0)) || (a.id - b.id));
   const hero = B.hero, rank = order.indexOf(hero) + 1, n = ps.length; let stars = (rank < n && hero.score > 0) ? [3, 2, 1][rank - 1] || 1 : 0; const win = stars > 0; const g = B.g, u = B.u, b = B.b;
   let newSticker = false, gained = 0, bestNew = false;
   if (B.cfg.endless) { const P = up(g, u); stars = 0; gained = Math.floor(hero.score / 2); if (hero.score > (P.end || 0)) { P.end = hero.score; bestNew = true; saveProg(g); } }
