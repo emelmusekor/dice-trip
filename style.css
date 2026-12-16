@@ -260,3 +260,6 @@ body.g6 .crowU{background:rgba(255,255,255,.07)}
 #dice{white-space:nowrap;width:max-content}
 body.g6 .pcard.good .fb{color:#7dffa6;text-shadow:0 2px 0 rgba(0,0,0,.35)}
 body.g6 .pcard.bad .fb{color:#ff9a8a}
+
+/* 넓은 화면(교실 TV 1920)에서 단원 카드를 가운데 알맞은 폭으로 (2026-12-16) */
+#title>.gradeRow,#title #unitGrid{width:100%;max-width:1180px;margin-left:auto;margin-right:auto;box-sizing:border-box}
