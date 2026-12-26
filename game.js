@@ -56,7 +56,7 @@ B4.forEach(b => { b.r += 1; });
 const BOARDS = { 4: B4, 6: B6 };
 const ENDLESS = g => ({ n: '끝없는 여행', k: g === 4 ? MIX4 : MIX6, m: ALLM, r: 8, t: g === 4 ? 10 : 8, gim: 'review', endless: 1 });
 const chOf = b => b <= 5 ? 0 : b <= 10 ? 1 : b <= 15 ? 2 : 3;
-const MIXW = { '': { Q: .38, M: .17, C: .13, T: .1, $: .08, G: .05 }, bonus: { Q: .3, M: .27, C: .25, T: 0, $: .08, G: .1 }, mini: { Q: .2, M: .42, C: .1, T: .08, $: .08, G: .05 }, speed: { Q: .5, M: .15, C: .1, T: .1, $: .05, G: .05 }, boss: { Q: .42, M: .15, C: .1, T: .13, $: .07, G: .05 } };
+const MIXW = { '': { Q: .38, M: .17, C: .13, T: .1, $: .08, G: .05 }, bonus: { Q: .3, M: .27, C: .25, T: 0, $: .08, G: .1 }, mini: { Q: .2, M: .42, C: .1, T: .08, $: .08, G: .05 }, speed: { Q: .5, M: .15, C: .1, T: .1, $: .05, G: .05 }, boss: { Q: .42, M: .15, C: .1, T: .13, $: .07, G: .05 }, live: { Q: .38, M: .07, C: .16, T: .12, $: .07, G: .08 } };
 const TILE_COL = { S: '#46c26a', Q: '#4a8cff', M: '#a66bff', C: '#ff6fa8', T: '#ff6a5a', $: '#ffa629', G: '#ffc81f', J: '#25b8a8' };
 const TILE_GLYPH = { S: 'GO', Q: '?', M: '▶', C: '!', T: '⚠', $: '$', G: '★', J: '➜' };
 
@@ -152,6 +152,7 @@ function renderColl() {
 
 /* ================= 판 만들기 ================= */
 let B = null, rollRes = null, armed = false;
+const WATCH = DT.q.has('watch'); // 선생님 화면 안에서 모두의 말판을 보여 줄 때
 const stage = () => $('#stage');
 function mkPlayers(g, b, cfg) {
   const H = humans, sk = DT.SKINS[g], mine = DT.skinById(g, dress[g].skin);
@@ -194,7 +195,7 @@ async function startBoard(g, u, b) {
 }
 
 /* ================= 칠판(그리기) ================= */
-const cv = $('#cv'), ctx = cv.getContext('2d'); let bg = null, W = 0, H = 0, tilePos = [], TR = 20, dpr = 1;
+const cv = $('#cv'), ctx = cv.getContext('2d'); let bg = null, W = 0, H = 0, CX = 0, CY = 0, tilePos = [], TR = 20, dpr = 1;
 function roundRectPts(cx, cy, rx, ry, rc) {
   const pts = []; const arc = (x, y, a0, a1) => { for (let i = 0; i <= 12; i++) { const a = a0 + (a1 - a0) * i / 12; pts.push([x + rc * Math.cos(a), y + rc * Math.sin(a)]); } };
   pts.push([cx, cy + ry]); pts.push([cx - rx + rc, cy + ry]); arc(cx - rx + rc, cy + ry - rc, Math.PI / 2, Math.PI); pts.push([cx - rx, cy - ry + rc]); arc(cx - rx + rc, cy - ry + rc, Math.PI, Math.PI * 1.5);
@@ -203,11 +204,11 @@ function roundRectPts(cx, cy, rx, ry, rc) {
 function layoutBoard() {
   if (!B) return; const st = stage(); W = st.clientWidth; H = st.clientHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const N = B.N, m = Math.min(W, H) * .1 + 10, cx = W / 2, cy = H / 2, rx = Math.max(60, W / 2 - m), ry = Math.max(60, H / 2 - m);
+  const N = B.N, m = Math.min(W, H) * .1 + 10, pad = WATCH ? [W * .035, H * .12, W * .245, H * .05] : [0, 0, 0, 0], cx = CX = (pad[0] + W - pad[2]) / 2, cy = CY = (pad[1] + H - pad[3]) / 2, rx = Math.max(60, (W - pad[0] - pad[2]) / 2 - m * (WATCH ? .6 : 1)), ry = Math.max(60, (H - pad[1] - pad[3]) / 2 - m * (WATCH ? .6 : 1));
   let pts; if (B.g === 4) pts = roundRectPts(cx, cy, rx, ry, Math.min(rx, ry) * .5); else { pts = []; for (let i = 0; i <= 160; i++) { const a = Math.PI / 2 + i / 160 * Math.PI * 2; pts.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } }
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const L = cum[cum.length - 1];
   tilePos = []; for (let k = 0; k < N; k++) { const s = L * k / N; let j = 1; while (j < cum.length - 1 && cum[j] < s) j++; const f = (s - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1); tilePos.push([pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * f, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f]); }
-  TR = Math.max(15, Math.min(L / N * .42, Math.min(W, H) * .075, 34));
+  TR = Math.max(15, Math.min(L / N * .42, Math.min(W, H) * .075, WATCH ? 62 : 34));
   bg = document.createElement('canvas'); bg.width = W * dpr; bg.height = H * dpr; const bc = bg.getContext('2d'); bc.setTransform(dpr, 0, 0, dpr, 0, 0); DT.drawBG(bc, W, H, B.g, chOf(B.b === 19 ? 4 : B.b), B.seed);
   B.pts = pts; B.players.forEach(p => { if (!p.moving) { p.x = tilePos[p.pos][0]; p.y = tilePos[p.pos][1]; } });
   B.amb = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), ph: Math.random() * 6.28, sp: .3 + Math.random() * .7, r: 1.5 + Math.random() * 3 }));
@@ -235,7 +236,7 @@ function drawAmb(c, t) {
   c.restore();
 }
 function drawHub(c, t) { // 말판 한가운데: 세계 그림과 여행 진행(라운드) 점
-  const cx = W / 2, cy = H / 2, m = Math.min(W, H), hr = m * .12, g = B.g, ch = chOf(B.b === 19 ? 4 : B.b), bob = Math.sin(t * 1.6) * hr * .06;
+  const cx = CX, cy = CY, m = Math.min(W, H), hr = m * .12, g = B.g, ch = chOf(B.b === 19 ? 4 : B.b), bob = Math.sin(t * 1.6) * hr * .06;
   c.save(); c.translate(cx, cy + bob); c.globalAlpha = .9;
   if (g === 4) { const cols = [['#c98a46', '#7a4e24'], ['#58b86a', '#2f7a44'], ['#ffd0e0', '#e08aa8'], ['#fff6c8', '#d8c070']][ch]; c.beginPath(); c.ellipse(0, hr * .15, hr * .72, hr * .85, 0, 0, 7); c.fillStyle = cols[0]; c.fill(); c.strokeStyle = 'rgba(40,30,20,.5)'; c.lineWidth = 3; c.stroke(); c.beginPath(); c.arc(0, -hr * .35, hr * .82, Math.PI, 0); c.fillStyle = cols[1]; c.fill(); c.stroke(); c.beginPath(); c.moveTo(0, -hr * 1.15); c.lineTo(hr * .12, -hr * 1.5); c.strokeStyle = '#5a3a1a'; c.lineWidth = 5; c.stroke(); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(-hr * .3, hr * .05, hr * .12, hr * .32, .3, 0, 7); c.fill(); }
   else { const cols = ['#8c9ac4', '#e0905a', '#c27bff', '#6a5cff'][ch]; c.rotate(-.35); c.beginPath(); c.arc(0, 0, hr * .72, 0, 7); c.fillStyle = cols; c.fill(); c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.arc(-hr * .22, -hr * .22, hr * .3, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = hr * .13; c.beginPath(); c.ellipse(0, 0, hr * 1.3, hr * .32, 0, 0, 7); c.stroke(); const mp = t * 1.2; c.fillStyle = '#9ff0ff'; c.beginPath(); c.arc(Math.cos(mp) * hr * 1.3, Math.sin(mp) * hr * .32, hr * .09, 0, 7); c.fill(); }
@@ -251,9 +252,9 @@ function draw(t) {
   c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = TR * 2.1; c.beginPath(); tilePos.forEach((p, i) => i ? c.lineTo(p[0], p[1] + 3) : c.moveTo(p[0], p[1] + 3)); c.closePath(); c.stroke();
   c.strokeStyle = T.ground; c.lineWidth = TR * 1.9; c.beginPath(); tilePos.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke();
   // 지름길
-  Object.keys(B.jumps).forEach(i => { const a = tilePos[+i], z = tilePos[B.jumps[i]]; c.setLineDash([8, 8]); c.strokeStyle = 'rgba(37,184,168,.9)'; c.lineWidth = 4; c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo((a[0] + z[0]) / 2 + (W / 2 - (a[0] + z[0]) / 2) * .25, (a[1] + z[1]) / 2 + (H / 2 - (a[1] + z[1]) / 2) * .25, z[0], z[1]); c.stroke(); c.setLineDash([]); });
+  Object.keys(B.jumps).forEach(i => { const a = tilePos[+i], z = tilePos[B.jumps[i]]; c.setLineDash([8, 8]); c.strokeStyle = 'rgba(37,184,168,.9)'; c.lineWidth = 4; c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo((a[0] + z[0]) / 2 + (CX - (a[0] + z[0]) / 2) * .25, (a[1] + z[1]) / 2 + (CY - (a[1] + z[1]) / 2) * .25, z[0], z[1]); c.stroke(); c.setLineDash([]); });
   if (B.cfg.gim !== 'boss') drawHub(c, tt);
-  if (B.cfg.gim === 'boss') DT.drawBoss(c, W / 2, H / 2 - Math.min(W, H) * .02, Math.min(W, H) * .17, B.g, DT.gameTime, B.bossBlink);
+  if (B.cfg.gim === 'boss') DT.drawBoss(c, CX, CY - Math.min(W, H) * .02, Math.min(W, H) * .17, B.g, DT.gameTime, B.bossBlink);
   // 칸
   const fog = B.cfg.gim === 'fog';
   B.tiles.forEach((k, i) => { const [x, y] = tilePos[i]; const hid = fog && !B.reveal[i] && k !== 'S'; const col = hid ? '#8d96ad' : TILE_COL[k];
@@ -263,6 +264,7 @@ function draw(t) {
     if (!hid && B.cfg.gim === 'double' && k === 'Q') { c.strokeStyle = '#ffd34a'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, TR * .95, 0, 7); c.stroke(); } });
   const ap = B.active; if (ap && !B.over) { const gi = ap.moving ? -1 : ap.pos; if (gi >= 0) { const [gx, gy] = tilePos[gi], gp = .5 + .5 * Math.sin(tt * 5); c.beginPath(); c.arc(gx, gy, TR * (1.15 + .2 * gp), 0, 7); c.strokeStyle = 'rgba(255,255,255,' + (.55 + .35 * gp) + ')'; c.lineWidth = 3.5; c.stroke(); } }
   rings = rings.filter(f => f.t < 1); rings.forEach(f => { f.t += .035; c.beginPath(); c.arc(f.x, f.y, TR * (.9 + f.t * 1.6), 0, 7); c.strokeStyle = f.col; c.globalAlpha = (1 - f.t) * .9; c.lineWidth = 5 * (1 - f.t) + 1; c.stroke(); c.globalAlpha = 1; });
+  if (B.live) drawPeers(c, t);
   // 말
   const byPos = {}; B.players.forEach(p => { (byPos[p.pos] = byPos[p.pos] || []).push(p); });
   const order = B.players.slice().sort((a, b) => a.y - b.y);
@@ -277,11 +279,11 @@ function sparkle(p, n) { for (let i = 0; i < (n || 6); i++) fx.push({ x: p.x, y:
 /* ================= HUD ================= */
 function buildChips() { const bx = $('#chips'); bx.innerHTML = ''; B.players.forEach(p => { const c = el('div', 'chip'); c.appendChild(DT.pieceCanvas(p.skin, p.hat, 34)); c.appendChild(el('span', 'cn', p.name)); c.appendChild(el('b', 'cs', '★0')); p.chip = c; bx.appendChild(c); }); }
 function refreshChips() { { const h = B.players.find(x => x.human); DT.curStreak = h ? (h.streak || 0) : 0; } B.players.forEach(p => { p.chip.querySelector('.cs').innerHTML = '★' + p.score + ((p.streak || 0) >= 2 ? ' <small class="stk">🔥' + p.streak + '</small>' : ''); p.chip.classList.toggle('act', p === B.active); }); $('#hudRound').textContent = Math.min(B.round, B.R) + ' / ' + B.R; }
-DT.onScore = refreshChips;
+DT.onScore = () => { refreshChips(); if (B && B.live) LIVE.score(B.hero.score); };
 function floatTxt(p, text, cls) { const f = el('div', 'flt ' + (cls || ''), text); f.style.left = p.x + 'px'; f.style.top = (p.y - TR * 1.6) + 'px'; stage().appendChild(f); setTimeout(() => f.remove(), 1100); }
 let toastT = null;
 function toast(text, ms) { const t = $('#toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 1200); }
-function gain(p, n, cls) { const before = p.score; p.score = Math.max(0, p.score + n); const d = p.score - before; if (d !== 0 || n !== 0) { floatTxt(p, (n > 0 ? '+' : '') + n + '★', n > 0 ? 'up' : 'dn'); if (n > 0) { sparkle(p, 6); if (p.human) DT.sfx.coin(); } } refreshChips(); }
+function gain(p, n, cls) { const before = p.score; p.score = Math.max(0, p.score + n); const d = p.score - before; if (d && B.live) LIVE.score(p.score); if (d !== 0 || n !== 0) { floatTxt(p, (n > 0 ? '+' : '') + n + '★', n > 0 ? 'up' : 'dn'); if (n > 0) { sparkle(p, 6); if (p.human) DT.sfx.coin(); } } refreshChips(); }
 const PIPS = { 1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.27, .27], [.5, .5], [.73, .73]], 4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]], 5: [[.27, .27], [.73, .27], [.5, .5], [.27, .73], [.73, .73]], 6: [[.27, .22], [.27, .5], [.27, .78], [.73, .22], [.73, .5], [.73, .78]] };
 const dieSVG = n => '<svg viewBox="0 0 100 100"><rect x="5" y="5" width="90" height="90" rx="20" fill="#fff" stroke="#2d3a66" stroke-width="5"/>' + PIPS[n].map(p => '<circle cx="' + p[0] * 100 + '" cy="' + p[1] * 100 + '" r="8.5" fill="#2d3a66"/>').join('') + '</svg>';
 function showDice(a, cls, sum) { const d = $('#dice'); d.innerHTML = a.map(n => '<span class="die ' + (cls || '') + '">' + dieSVG(n) + '</span>').join('') + (sum ? '<b class="dsum">' + sum + '</b>' : ''); d.classList.add('show'); }
@@ -289,7 +291,7 @@ function hideDice() { $('#dice').classList.remove('show'); }
 const ITEMKEYS = ['dice2', 'shield', 'swap'];
 function updateBar(p) {
   const bar = $('#items'); bar.innerHTML = ''; const owner = p && p.human ? p : B && B.hero; if (!B) return;
-  ITEMKEYS.forEach(k => { const it = DT.ITEMS[k]; const b = DT.btn('item' + (armed && k === 'dice2' ? ' armed' : '') + (owner.items[k] ? '' : ' empty'), '<span class="ic">' + it.svg + '</span><b>' + owner.items[k] + '</b>', () => useItem(owner, k)); b.title = it.name; b.dataset.k = k; bar.appendChild(b); });
+  ITEMKEYS.filter(k => !B.live || k !== 'swap').forEach(k => { const it = DT.ITEMS[k]; const b = DT.btn('item' + (armed && k === 'dice2' ? ' armed' : '') + (owner.items[k] ? '' : ' empty'), '<span class="ic">' + it.svg + '</span><b>' + owner.items[k] + '</b>', () => useItem(owner, k)); b.title = it.name; b.dataset.k = k; bar.appendChild(b); });
 }
 let canRoll = false;
 function setRoll(on, p) { canRoll = on; const r = $('#rollBtn'); r.classList.toggle('ready', on); r.disabled = !on; if (on) { r.innerHTML = '<span class="rd">' + dieSVG(1 + rnd(6)) + '</span><b>' + (p && B.players.filter(x => x.human).length > 1 ? p.name + ' 굴리기' : '굴리기') + '</b>'; } }
@@ -327,7 +329,7 @@ function betPick(p) { // 굴리기 전 선택: 도전(+2★/틀리면 -1★) 또
   return new Promise(res => { let fin = false; const pick = v => { if (fin) return; fin = true; un(); DT.closePanel(); res(v); };
     const c = DT.openPanel('chance betp'); c.appendChild(DT.el('div', 'tag chn', '이번 문제는?'));
     const row = DT.el('div', 'betrow'); row.appendChild(DT.btn('big go bt1', '<b>도전!</b><small>맞히면 +2★ · 틀리면 -1★</small>', () => { DT.sfx.tap(); pick(true); })); row.appendChild(DT.btn('big bt0', '<b>편하게</b><small>맞히면 +1★</small>', () => { DT.sfx.tap(); pick(false); })); c.appendChild(row);
-    let t = 0; const un = DT.reg(dt => { t += dt; if (t >= 5) pick(false); }); });
+    let t = 0; const un = DT.reg(dt => { t += dt; if (t >= (B.live ? 4 : 5)) pick(false); }); });
 }
 async function preQ(p) { // 굴리기 전 문제: 맞히면 별 1개(도전하면 2개, 틀리면 -1) + 주사위 두 개
   const bet = p.human && !bonusMode() ? await betPick(p) : false; const spec = nextQ();
@@ -339,6 +341,7 @@ async function preQ(p) { // 굴리기 전 문제: 맞히면 별 1개(도전하�
 }
 function streakUp(p, ok) { // 연속 정답: 3·5·7번째 연속 정답마다 +1★ (영어 실력이 운을 이기게)
   if (!p || !p.human) return;
+  if (B.live) LIVE.answer(ok, p.score);
   B.asked = (B.asked || 0) + 1;
   if (!ok) { B.wrong = (B.wrong || 0) + 1; if (p.streak >= 3) toast('연속이 끊겼어요', 700); p.streak = 0; refreshChips(); return; }
   p.streak = (p.streak || 0) + 1; B.right = (B.right || 0) + 1;
@@ -359,10 +362,10 @@ async function tileQ(p, tag, cls, secs) { // 칸에서 걸리는 문제. 컴퓨�
 }
 async function rollFor(p, withQ) {
   let two = false, qok = false;
-  if (withQ !== false) qok = await preQ(p);
+  if (withQ !== false) { qok = await preQ(p); B.qok = qok; }
   if (p.human) {
     updateBar(p); setRoll(true, p); armed = false;
-    await new Promise(res => { let t = 0, fin = false; const done = () => { if (fin) return; fin = true; un(); rollRes = null; res(); }; rollRes = done; const un = DT.reg(dt => { t += dt; const lim = DT.AUTO === 'idle' ? 6 : 6; if (t >= lim || (DT.AUTO && DT.AUTO !== 'idle' && t > (DT.SLOWISH ? 1.2 : .35))) done(); }); });
+    await new Promise(res => { let t = 0, fin = false; const done = () => { if (fin) return; fin = true; un(); rollRes = null; res(); }; rollRes = done; const un = DT.reg(dt => { t += dt; const lim = B.live ? 4 : 6; if (t >= lim || (DT.AUTO && DT.AUTO !== 'idle' && t > (DT.SLOWISH ? 1.2 : .35))) done(); }); });
     setRoll(false); two = armed && p.items.dice2 > 0; if (two) { p.items.dice2--; } armed = false; updateBar(p);
   } else { two = p.items.dice2 > 0 && Math.random() < .35; if (two) p.items.dice2--; }
   const n = Math.min(3, 1 + (two ? 1 : 0) + (qok ? 1 : 0)); if (p.human) DT.sfx.roll(); const dur = p.human ? 600 : 120;
@@ -374,7 +377,7 @@ async function rollFor(p, withQ) {
   return sum;
 }
 async function moveBy(p, steps) {
-  hideDice(); const ms = p.human ? 125 : 36; p.moving = true;
+  hideDice(); const ms = p.human ? 125 : 36; p.moving = true; tell(p, p.pos + steps, steps);
   for (let i = 0; i < steps; i++) { B.hopI = i; await hopTo(p, (p.pos + 1) % B.N, ms, true); }
   p.moving = false; B.reveal[p.pos] = true;
   if (p.human && steps > 0) { DT.sfx.thump(); dust(p); }
@@ -416,17 +419,17 @@ const MREW = [-1, 1, 2, 4];
 async function mEvent(p) {
   const kind = pickMini();
   if (!p.human) { await DT.sleep(80); let s = 0; for (let i = 0; i < 3; i++) if (Math.random() < p.skill) s++; const r = MREW[s]; gain(p, bonusMode() && r < 0 ? 0 : r); await DT.sleep(60); return; }
-  const s = await DT.runMini(kind, B.g, B.u, { slow: B.cfg.gim === 'speed' ? .9 : 1 }); DT.closePanel(); if (s > 0) B.right = (B.right || 0) + 1; let r = MREW[Math.max(0, s)]; if (bonusMode() && r < 0) r = 0; gain(p, r); await DT.sleep(200);
+  const s = await DT.runMini(kind, B.g, B.u, { slow: B.live ? .6 : B.cfg.gim === 'speed' ? .9 : 1 }); DT.closePanel(); if (B.live) LIVE.answer(s > 0, p.score); if (s > 0) B.right = (B.right || 0) + 1; let r = MREW[Math.max(0, s)]; if (bonusMode() && r < 0) r = 0; gain(p, r); await DT.sleep(200);
 }
 const CARDS = [{ k: 'star2', w: 3, t: '별 비!', d: '+2★' }, { k: 'again', w: 2, t: '한 번 더!', d: '주사위를 또 굴려요' }, { k: 'jump3', w: 2, t: '바람 타고!', d: '앞으로 3칸' }, { k: 'swap', w: 1, t: '자리 바꾸기!', d: '누군가와 바뀌어요' }, { k: 'bag', w: 1, t: '별 주머니!', d: '+3★' }, { k: 'gift', w: 1, t: '선물 상자!', d: '방패를 얻어요' }];
 async function cEvent(p) {
   if (!(await tileQ(p, '찬스 문제', 'chq'))) { if (p.human) toast('찬스를 놓쳤어요', 700); else toast(p.name + ': 놓쳤어요', 300); await DT.sleep(p.human ? 300 : 40); return; }
-  const bag = []; CARDS.forEach(c => { for (let i = 0; i < c.w; i++) bag.push(c); }); const card = bag[rnd(bag.length)];
+  const bag = []; CARDS.filter(c => !B.live || c.k !== 'swap').forEach(c => { for (let i = 0; i < c.w; i++) bag.push(c); }); const card = bag[rnd(bag.length)];
   if (p.human) { const c = DT.openPanel('chance'); c.appendChild(DT.el('div', 'tag chn', '찬스 카드')); const cd = DT.el('div', 'flip', '<div class="cf"><div class="cb">?</div><div class="cfr"><b>' + card.t + '</b><span>' + card.d + '</span></div></div>'); c.appendChild(cd); DT.sfx.card(); await DT.sleep(420); cd.classList.add('go'); await DT.sleep(900); DT.closePanel(); }
   else { toast(p.name + ': ' + card.t, 400); await DT.sleep(60); }
   if (card.k === 'star2') gain(p, 2); if (card.k === 'bag') gain(p, 3); if (card.k === 'again') B.extra = true;
   if (card.k === 'gift') { if (p.items.shield < maxItem()) p.items.shield++; else gain(p, 1); updateBar(p.human ? p : null); }
-  if (card.k === 'jump3') { p.moving = true; for (let i = 0; i < 3; i++) await hopTo(p, (p.pos + 1) % B.N, 110, true); p.moving = false; }
+  if (card.k === 'jump3') { p.moving = true; tell(p, p.pos + 3, 3); for (let i = 0; i < 3; i++) await hopTo(p, (p.pos + 1) % B.N, 110, true); p.moving = false; }
   if (card.k === 'swap') { const o = shuffle(B.players.filter(x => x !== p))[0]; if (o) await doSwap(p, o); }
   await DT.sleep(p.human ? 150 : 30);
 }
@@ -447,13 +450,14 @@ async function jEvent(p) {
   const d = B.jumps[p.pos]; if (d == null) return; let go;
   go = await tileQ(p, '지름길 문제', 'jmq');
   if (!go) { if (p.human) toast('지름길이 닫혔어요', 800); await DT.sleep(p.human ? 300 : 40); return; }
-  if (go) { toast('슝!', 500); const from = p.pos; p.moving = true; await hopTo(p, d, 450, false); p.dist += (d - from + B.N) % B.N; p.moving = false; B.reveal[p.pos] = true; sparkle(p, 6); await DT.sleep(150); await tileEvent(p, B.tiles[p.pos], true); }
+  if (go) { toast('슝!', 500); const from = p.pos; p.moving = true; tell(p, d, 0); await hopTo(p, d, 450, false); p.dist += (d - from + B.N) % B.N; p.moving = false; B.reveal[p.pos] = true; sparkle(p, 6); await DT.sleep(150); await tileEvent(p, B.tiles[p.pos], true); }
 }
 async function tileEvent(p, t, noDuel) {
   if (t === 'Q') await qEvent(p); else if (t === 'M') await mEvent(p); else if (t === 'C') await cEvent(p); else if (t === 'T') await tEvent(p); else if (t === '$') await sEvent(p); else if (t === 'G') await gEvent(p); else if (t === 'J') await jEvent(p);
 }
 async function landing(p) {
   const t = B.tiles[p.pos]; B.reveal[p.pos] = true;
+  if (B.live) { await meet(p); return tileEvent(p, t); }
   const other = p.pos !== 0 ? B.players.find(o => o !== p && o.pos === p.pos && !o.moving) : null;
   if (other && B.players.filter(x => x.human).length === 1) await duel(p, other);
   await tileEvent(p, t);
@@ -514,8 +518,122 @@ function showResult(r) {
   card.appendChild(row); $('#resultBox').classList.add('show');
 }
 
+/* ================= 반 대결: 반 모두가 한 말판 ================= */
+const LIVEQ = { 4: ['listenPic', 'pic', 'mean', 'meanRev', 'listenKo', 'missing', 'first', 'tf', 'sentKo', 'order'], 6: ['mean', 'meanRev', 'listenKo', 'blank', 'sentKo', 'qa', 'tf', 'listenSent', 'order'] };
+const LIVECFG = g => ({ n: '반 대결', k: LIVEQ[g], m: ['listenTap', 'whack', 'trueFalse', 'pairMatch', 'fake'], r: 12, t: g === 4 ? 11 : 10, gim: 'live' });
+const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); }; // 받침이 있으면 a
+function seeded(seed, fn) { // 같은 수를 받으면 반 모두 같은 말판이 나와요
+  const old = Math.random; let a = seed >>> 0; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  try { return fn(); } finally { Math.random = old; }
+}
+function liveBoard(o) {
+  DT.abort(); DT.paused = false; DT.closePanel(); hideDice(); rollRes = null; canRoll = false; armed = false; sel.g = o.g; sel.u = o.u; DT.grade = o.g;
+  const cfg = LIVECFG(o.g); B = { live: 1, g: o.g, u: o.u, b: 1 + o.seed % 18, cfg, N: 28, R: cfg.r, round: 1, used: {}, missed: [], learned: [], redo: 0, newMast: 0, over: false, seed: o.seed % 1000, reveal: {}, qTurn: 0, minis: [], t0: DT.gameTime, q0: DT.qn || 0, peers: new Map(), players: [], fly: [], bossBlink: 0 };
+  B.tiles = seeded(o.seed, () => genTiles(B.N, cfg, o.g)); fx = []; rings = [];
+}
+function livePrep(o) {
+  liveBoard(o); store.set('sel', sel); const d = dress[o.g];
+  const p = { human: true, id: 0, skin: DT.skinById(o.g, d.skin), hat: d.hat, name: o.me.k, score: o.sc || 0, pos: 0, dist: 0, items: { dice2: 1, shield: 1, swap: 0 }, x: 0, y: 0, z: 0 };
+  B.players = [p]; B.hero = p; B.me = o.me.n; show('play'); $('#resultBox').classList.remove('show'); $('#pauseBox').classList.remove('show'); $('#hudBoard').innerHTML = '<b>모두의 말판</b>';
+  buildChips(); layoutBoard(); setPeers(o.peers); updateBar(null); refreshChips(); setRoll(false); $('#rollBtn').innerHTML = '<span class="rd">' + dieSVG(1) + '</span><b>굴리기</b>'; tell(p, 0, 0);
+}
+async function liveGo(o) {
+  const p = B.hero, my = B, secs = Math.max(1, LIVE.left() / 1000); DT.unlockAudio(); DT.reg(() => { my.round = Math.min(12, 1 + Math.floor((1 - LIVE.left() / 1000 / secs) * 12)); });
+  try {
+    while (!my.over) {
+      if (my.idle >= 3) await restHere();
+      my.active = p; refreshChips(); let again = 0;
+      for (let k = 0; k < 2; k++) { my.extra = false; const steps = await rollFor(p, k === 0); await moveBy(p, steps); await landing(p); if (!my.extra || again++ >= 1) break; }
+    }
+  } catch (e) { if (!(e && e.abort)) { DT.errs.push(String(e && e.stack)); throw e; } }
+}
+function restHere() { return new Promise(res => { const c = DT.openPanel('pass'); c.appendChild(DT.el('div', 'tag', '쉬는 중')); c.appendChild(DT.btn('big go', '이어서 하기', () => { B.idle = 0; DT.closePanel(); res(); })); }); } // 자리를 비운 학생의 말이 혼자 돌아다니지 않게
+function liveEnd() {
+  if (!B || !B.live) return {}; const sc = B.hero.score, g = B.g; B.over = true; B.active = null; DT.abort(); DT.stopSay(); DT.closePanel(); hideDice(); setRoll(false);
+  if (!B.paid) { B.paid = 1; addCoins(sc); }
+  return { sc, review: (B.missAll || []).slice(-4).reverse().map(en => [en, ENGR.koOf(g, en)]) };
+}
+function tell(p, pos, steps) { if (B.live && p === B.hero) LIVE.send([p.skin.id, p.hat, pos % B.N, steps].join(',')); }
+/* 친구 말: 서버가 전해 준 칸까지 스스로 걸어가요 */
+function setPeers(l) {
+  if (!B || !B.live || !l) return; const seen = new Set();
+  l.forEach(([n, name, x, sc]) => { if (n === B.me) return; seen.add(n); let o = B.peers.get(n);
+    if (!o) { const sk = DT.SKINS[B.g]; o = { n, skin: sk[n % sk.length], hat: 'none', pos: 0, to: 0, todo: 0, k: 0, x: 0, y: 0, z: 0, ox: 0, oy: 0, sc: 0, wet: 0, bump: 0 }; B.peers.set(n, o); if (x) { peerMove(n, x); o.pos = o.to; o.todo = 0; } [o.x, o.y] = tilePos[o.pos] || [0, 0]; }
+    o.name = name; if (sc != null) o.sc = sc; });
+  [...B.peers.keys()].forEach(n => { if (!seen.has(n)) B.peers.delete(n); });
+}
+function peerMove(n, d) {
+  const o = B && B.live && B.peers.get(n); if (!o) return; const [s, h, to, st] = String(d).split(','), t = Math.abs(+to | 0) % B.N, k = Math.min(30, +st | 0);
+  o.skin = DT.skinById(B.g, s); o.hat = DT.HATS.some(x => x.id === h) ? h : 'none'; o.to = t; const want = (t - o.pos + B.N) % B.N; o.todo = k > 0 && want === (o.todo + k) % B.N ? want : 0;
+}
+const fwd = (a, b) => (b - a + B.N) % B.N;
+let peerT = 0;
+function drawPeers(c, ts) {
+  const dt = Math.min(.1, (ts - peerT) / 1000 || 0), tt = ts / 1000; peerT = ts; const all = [...B.peers.values()], me = B.hero, N = B.N, at = {};
+  if (me && !me.moving) (at[me.pos] = []).push(me);
+  let lead = null; if (all.length) lead = all.reduce((a, b) => b.sc > a.sc ? b : a); if (lead && (lead.sc <= 0 || (me && me.score >= lead.sc))) lead = null;
+  all.forEach(o => {
+    o.wet = Math.max(0, o.wet - dt / 2); o.bump = Math.max(0, o.bump - dt * 2.2); o.busy = false;
+    if (o.todo > 0) { o.busy = true; o.k += dt / (o.todo > 9 ? .07 : .125); const a = tilePos[o.pos], b = tilePos[(o.pos + 1) % N], k = Math.min(1, o.k); o.x = a[0] + (b[0] - a[0]) * k; o.y = a[1] + (b[1] - a[1]) * k; o.z = -Math.sin(Math.PI * k) * TR * .6; if (k >= 1) { o.pos = (o.pos + 1) % N; o.k = 0; o.todo--; o.z = 0; } }
+    else if (o.pos !== o.to) { o.busy = true; o.k += dt / .4; const a = tilePos[o.pos], b = tilePos[o.to], k = Math.min(1, o.k); o.x = a[0] + (b[0] - a[0]) * k; o.y = a[1] + (b[1] - a[1]) * k; o.z = -Math.sin(Math.PI * k) * TR * 2; if (k >= 1) { o.pos = o.to; o.k = 0; o.z = 0; } }
+    else { [o.x, o.y] = tilePos[o.pos]; o.k = 0; }
+    if (!o.busy) (at[o.pos] = at[o.pos] || []).push(o);
+  });
+  Object.keys(at).forEach(k => { // 같은 칸에 모이면 말판 안쪽으로 줄을 서요
+    const l = at[k], [x, y] = tilePos[k], d = Math.hypot(CX - x, CY - y) || 1, ix = (CX - x) / d, iy = (CY - y) / d, many = l.length > 5, cols = many ? Math.min(8, Math.ceil(Math.sqrt(l.length * 2))) : 1, gx = TR * (WATCH ? 1.9 : 1.6), gy = TR * (WATCH ? 1.75 : 1.35);
+    l.forEach((o, i) => { if (o === me) return; const j = me && l[0] === me && many ? i - 1 : i, r = many ? Math.floor(j / cols) + (me && l[0] === me ? 1 : 0) : i, q = many ? j % cols - (Math.min(cols, l.length - Math.floor(j / cols) * cols) - 1) / 2 : 0; o.tx = ix * r * gy - iy * q * gx; o.ty = iy * r * gy + ix * q * gx; });
+  });
+  all.forEach(o => { const e = Math.min(1, dt * 9), tx = o.busy ? 0 : o.tx || 0, ty = o.busy ? 0 : o.ty || 0; o.ox += (tx - o.ox) * e; o.oy += (ty - o.oy) * e; });
+  const r = TR * (WATCH ? .86 : .78), near = o => !me || fwd(me.pos, o.pos) <= 6;
+  all.sort((a, b) => a.y + a.oy - b.y - b.oy).forEach(o => {
+    const x = o.x + o.ox + (o.bump ? Math.sin(tt * 60) * o.bump * r * .3 : 0), y = o.y + o.oy; c.globalAlpha = WATCH || near(o) ? 1 : .8; DT.drawPiece(c, x, y - r * .35, r, o.skin, o.hat, o.z || 0); c.globalAlpha = 1;
+    if (o.wet > 0) { c.globalAlpha = .85 * Math.min(1, o.wet * 2); c.fillStyle = '#5cc0ff'; for (let i = 0; i < 6; i++) { const a = i * 1.05 + tt * 2, q = r * (1.05 + .15 * Math.sin(tt * 9 + i)); c.beginPath(); c.arc(x + Math.cos(a) * q, y - r * .4 + Math.sin(a) * q * .8 + (1 - o.wet) * r, r * .16, 0, 7); c.fill(); } c.globalAlpha = 1; }
+    if (o === lead) crownAt(c, x, y - r * 1.55 + (o.z || 0), r * .42);
+  });
+  all.forEach(o => { if (!WATCH && !near(o) && o !== lead) return; nameTag(c, o.x + o.ox, o.y + o.oy + r * .92, o.name, WATCH ? Math.max(17, TR * .42) : 12.5, o === lead); });
+  B.fly = B.fly.filter(f => f.t < 1); B.fly.forEach(f => { f.t += dt / f.d; const a = spotOf(f.a), b = spotOf(f.b); if (!a || !b) { f.t = 1; return; } const k = Math.min(1, f.t), x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k - Math.sin(Math.PI * k) * (TR * 3 + Math.hypot(b[0] - a[0], b[1] - a[1]) * .18);
+    if (f.k === 'splash') { c.save(); c.translate(x, y); c.rotate(k * 9); c.fillStyle = '#3fa9ff'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(0, 0, TR * .34, TR * .44, 0, 0, 7); c.fill(); c.stroke(); c.restore(); if (f.t >= 1) { const o = B.peers.get(f.b); if (o) o.wet = 1; for (let i = 0; i < 12; i++) fx.push({ x: b[0], y: b[1], vx: Math.cos(i / 2) * 1.6, vy: -1.2 - Math.random(), t: .1, col: i % 2 ? '#8fd6ff' : '#fff' }); } }
+    else { DT.star(c, x, y, TR * .42, '#ffd34a'); if (f.t >= 1) { const o = B.peers.get(f.b); if (o) o.bump = 1; } } });
+}
+function spotOf(n) { const o = B.peers.get(n); return o ? [o.x + o.ox, o.y + o.oy - TR * .5] : null; }
+function crownAt(c, x, y, w) { c.beginPath(); c.moveTo(x - w, y); c.lineTo(x - w * 1.12, y - w * .95); c.lineTo(x - w * .48, y - w * .48); c.lineTo(x, y - w * 1.25); c.lineTo(x + w * .48, y - w * .48); c.lineTo(x + w * 1.12, y - w * .95); c.lineTo(x + w, y); c.closePath(); c.fillStyle = '#ffc629'; c.strokeStyle = '#8a5200'; c.lineWidth = Math.max(1.5, w * .14); c.lineJoin = 'round'; c.fill(); c.stroke(); }
+function nameTag(c, x, y, t, fs, gold) { c.font = '700 ' + fs + 'px ' + (WATCH ? 'Jua,' : '') + '"Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(t).width + fs * .8, hh = fs * 1.4; c.fillStyle = gold ? '#ffc629' : 'rgba(255,255,255,.93)'; c.beginPath(); c.moveTo(x - w / 2 + hh / 2, y - hh / 2); c.arcTo(x + w / 2, y - hh / 2, x + w / 2, y + hh / 2, hh / 2); c.arcTo(x + w / 2, y + hh / 2, x - w / 2, y + hh / 2, hh / 2); c.arcTo(x - w / 2, y + hh / 2, x - w / 2, y - hh / 2, hh / 2); c.arcTo(x - w / 2, y - hh / 2, x + w / 2, y - hh / 2, hh / 2); c.closePath(); c.fill(); c.fillStyle = '#1d2b57'; c.fillText(t, x, y + fs * .06); }
+/* 친구가 있는 칸에 서면: 굴림 문제를 맞혔을 때만 별이 오가요 */
+let metRes = null;
+async function meet(p) {
+  if (p.pos === 0) return; const l = [...B.peers.values()].filter(o => o.to === p.pos); if (!l.length) return; const o = l.sort((a, b) => b.sc - a.sc)[0];
+  if (!B.qok) { LIVE.toast(jo(o.name, '을', '를') + ' 만났어요. 굴림 문제를 맞히면 별이 생겨요', 1500); await DT.sleep(500); return; }
+  LIVE.hit('bump', o.n); let got = false; await Promise.race([new Promise(r => { metRes = () => { got = true; r(); }; }), DT.sleep(900)]); metRes = null; if (got) await DT.sleep(650);
+}
+window.LIVE_GAME = {
+  id: 'dt', prep: livePrep, go: liveGo, end: liveEnd, peers: setPeers, x: peerMove,
+  quit() { DT.paused = false; DT.abort(); DT.stopSay(); DT.closePanel(); hideDice(); setRoll(false); $('#pauseBox').classList.remove('show'); $('#resultBox').classList.remove('show'); if (B) B.over = true; if (cur === 'play') openStages(sel.u); },
+  hit(k, m) {
+    if (!B || !B.live || B.over) return; const p = B.hero;
+    if (k === 'splash') { if (p.items.shield > 0) { p.items.shield--; updateBar(p); return true; } return; }
+    if (k === 'bump') { gain(p, m.v); const o = B.peers.get(m.n); if (o) o.bump = 1; if (m.v < 0) { DT.sfx.bad(); shakeStage(); LIVE.toast(jo(m.by, '이', '가') + ' 내 별 하나를 가져갔어요', 1600); } else LIVE.toast(jo(m.by, '과', '와') + ' 하이파이브! 둘 다 +1★', 1500); }
+  },
+  did(k, m) { if (k !== 'bump' || !B || !B.live || B.over || m.no) return; gain(B.hero, 1); const o = B.peers.get(m.n); if (o) o.bump = 1; LIVE.toast(m.take ? m.to + '에게서 별 하나를 가져왔어요' : jo(m.to, '과', '와') + ' 하이파이브! 둘 다 +1★', 1500); if (metRes) metRes(); },
+  sfx(n) { const f = { tap: 'tap', count: 'hop', go: 'win', got: 'coin', throw: 'card', splash: 'boom', up: 'coin', tick: 'tick', end: 'thump', win: 'win', fin: 'good', invite: 'card' }[n]; if (f && DT.sfx[f]) DT.sfx[f](); }
+};
+/* 선생님 화면(?watch=1): 모두의 말이 도는 판만 보여 줘요. 바깥 화면이 서버에서 받은 말을 그대로 넘겨요 */
+function watchStart() {
+  DT.snd = false; document.body.classList.add('watch'); if (!document.querySelector('link[href*="family=Jua"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Jua&display=swap'; document.head.appendChild(l); }
+  requestAnimationFrame(draw); let R = null, L = [];
+  const list = () => { if (B && B.live) { setPeers(L.filter(p => p[2]).map(p => [p[0], p[1], p[6], p[5]])); try { document.fonts.load('20px Jua', L.map(p => p[1]).join('')); } catch (e) {} } };
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data) return; const m = e.data.live; if (!m || typeof m !== 'object') return;
+    if (m.t === 'room') { const nu = !R || R.seed !== m.seed || R.u !== m.u || R.gr !== m.gr; R = m; if (m.g === 'dt' && nu && m.seed) { liveBoard({ g: m.gr, u: m.u, seed: m.seed }); show('play'); layoutBoard(); list(); } if (B && B.live && m.t1 && m.ph !== 'end') { clearInterval(watchStart.i); watchStart.i = setInterval(() => { const s = m.t1 - m.t0, l = m.t1 - (Date.now() + (m.off || 0)); B.round = Math.max(1, Math.min(13, 1 + Math.floor((1 - l / s) * 12))); }, 500); } }
+    else if (m.t === 'ps') { L = m.l; list(); }
+    else if (m.t === 'x') { const p = L.find(x => x[0] === m.n); if (p) p[6] = m.d; peerMove(m.n, m.d); }
+    else if (m.t === 'sc' && B && B.live) m.l.forEach(a => { const o = B.peers.get(a[0]); if (o) o.sc = a[1]; })
+    else if (m.t === 'ev' && B && B.live && (m.k === 'splash' || m.k === 'bump')) B.fly.push(m.k === 'bump' && m.v < 0 ? { k: 'star', a: m.b, b: m.a, t: 0, d: .6 } : { k: m.k === 'bump' ? 'star' : 'splash', a: m.a, b: m.b, t: 0, d: .8 });
+  });
+  parent.postMessage({ live: 'ready' }, location.origin);
+}
+
 /* ================= 멈춤 ================= */
-function pause(on) { if (!B || cur !== 'play' || B.over) return; DT.paused = on; $('#pauseBox').classList.toggle('show', on); }
+function pause(on) { if (!B || cur !== 'play' || B.over || B.live) return; DT.paused = on; $('#pauseBox').classList.toggle('show', on); }
 $('#bPause').onclick = () => pause(true);
 $('#pResume').onclick = () => pause(false);
 $('#pQuit').onclick = () => { DT.paused = false; DT.abort(); DT.closePanel(); $('#pauseBox').classList.remove('show'); if (B) B.over = true; openStages(sel.u); };
@@ -537,6 +655,7 @@ DT.$$('.sndBtn').forEach(b => b.onclick = () => { DT.unlockAudio(); toggleSnd();
 
 /* ================= 시작 ================= */
 (function init() {
+  if (WATCH) { watchStart(); return; }
   const q = DT.q; const g0 = +q.get('g'); if (g0 === 4 || g0 === 6) sel.g = g0; DT.grade = sel.g;
   if (q.has('p')) humans = Math.max(1, Math.min(4, +q.get('p') || 1));
   refreshSnd(); requestAnimationFrame(draw); renderTitle();

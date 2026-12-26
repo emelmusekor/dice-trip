@@ -220,6 +220,7 @@ body.g6 .crowU{background:rgba(255,255,255,.07)}
 @media (max-width:640px){
  .logo{font-size:20px}.dieL{width:34px;height:34px}.nodes{grid-template-columns:repeat(3,1fr)}.node.wide{grid-column:span 3}
  .top{padding:8px 10px}.pill{padding:0 12px;font-size:14px}
+ .top .stt{order:3;flex:1 1 100%}
  #hud{padding:4px 8px;gap:6px}#hudBoard{font-size:15px}.chip .cn{max-width:46px}.chip{font-size:13px;min-height:34px}
  .ptxt{font-size:27px}.pcard.long .ptxt{font-size:25px}.pat{font-size:38px}
  .opt{font-size:19px}.stks{grid-template-columns:repeat(6,1fr)}
@@ -286,3 +287,6 @@ body.g4 .hits{color:#b85000}body.g6 .hits{color:var(--acc2)}
 .rvi small{font-weight:700;font-size:13px;color:#5a4a38}
 #unitGrid{grid-auto-rows:max-content}
 @media (max-width:480px){.gart{top:8px;bottom:auto;right:6px;width:62px;height:28px}}
+/* 반 대결(위쪽 순위 줄이 있을 때)과 선생님 화면 */
+.lv-on :is(#bPause,#hudRound){display:none}.lv-on #chips{margin-left:auto}.lv-on .chip .cn{max-width:none}.lv-on .chip .cs{font-size:20px}
+body.watch :is(#hud,#bar,#toast,#dice,#pov){display:none!important}body.watch #app{background:none}

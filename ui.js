@@ -41,12 +41,13 @@ DT.askQ = function (spec, o) {
       if (done) return; done = true; if (unAuto) unAuto(); if (unTick) unTick();
       card.classList.add(ok ? 'good' : 'bad'); ok ? DT.sfx.good() : DT.sfx.bad();
       if (ok) { const bu = el('div', 'burst', ['⭐','✨','⭐','✨','⭐','✨','⭐','✨'].map((c, i) => '<i style="--a:' + (i * 45) + 'deg">' + c + '</i>').join('')); card.appendChild(bu); }
-      const fb = el('div', 'fb', ok ? (o.praise || '정답!') : (timeout ? (lost ? '앗, 먼저 당했어요' : '시간 끝!') : '아쉬워요')); card.appendChild(fb);
+      const rush = !ok && !timeout && window.LIVE && LIVE.on && elapsed < 1.1 + .025 * String(spec.prompt || '').length; // 반 대결: 읽지 않고 눌러 틀리면 정답을 더 오래 봐요
+      const fb = el('div', 'fb', ok ? (o.praise || '정답!') : (timeout ? (lost ? '앗, 먼저 당했어요' : '시간 끝!') : rush ? '천천히 읽고 골라요' : '아쉬워요')); card.appendChild(fb);
       if (!ok && spec.ans != null) card.appendChild(el('div', 'rightans', spec.kind === 'listenPic' ? spec.ans : (spec.answer || spec.ans)));
       if (!ok && spec.answer && !spec.ans) card.appendChild(el('div', 'rightans', spec.answer));
       let gone = false; const go = () => { if (gone) return; gone = true; resolve({ ok, timeout: !!timeout, lost: !!lost, idle: !!timeout && !touched }); };
-      DT.sleep(ok ? 520 : 1700).then(go, () => {});
-      if (!ok && !DT.AUTO) setTimeout(() => { if (!gone) card.addEventListener('pointerdown', go, { once: true }); }, 900); // 정답을 읽었으면 눌러서 바로 다음으로
+      DT.sleep(ok ? 520 : rush ? 4200 : 1700).then(go, () => {});
+      if (!ok && !rush && !DT.AUTO) setTimeout(() => { if (!gone) card.addEventListener('pointerdown', go, { once: true }); }, 900); // 정답을 읽었으면 눌러서 바로 다음으로
     }
     let optBtns = [], chipBtns = [], slots = [];
     const finishCard = (b, ok) => { optBtns.forEach(x => x.disabled = true); b.classList.add(ok ? 'ok' : 'no'); if (!ok) optBtns.forEach(x => { if (x.dataset.ok) x.classList.add('ok'); }); end(ok, false); };
@@ -246,10 +247,11 @@ DT.shopPanel = function (p, maxItem) {
     const card = openPanel('shop'); card.appendChild(el('div', 'tag shop', '가게')); const star = el('div', 'shopstar', '★ ' + p.score); card.appendChild(star);
     const row = el('div', 'shoprow'); card.appendChild(row); const bar = timerBar(card, 'shopbar'); let t = 0, done = false;
     const upd = () => { star.textContent = '★ ' + p.score; Array.from(row.children).forEach(b => { const k = b.dataset.k; b.querySelector('.own').textContent = '×' + p.items[k]; b.classList.toggle('dim', p.score < DT.ITEMS[k].cost || p.items[k] >= maxItem); }); };
-    Object.keys(DT.ITEMS).forEach(k => { const it = DT.ITEMS[k]; const b = btn('sitem', '<div class="ic">' + it.svg + '</div><b>' + it.name + '</b><span class="pr">★ ' + it.cost + '</span><span class="own"></span>', () => {
+    const live = !!(window.LIVE && LIVE.on), max = live ? 5 : 8; // 반 대결에서는 자리 바꾸기를 팔지 않고 빨리 닫혀요
+    Object.keys(DT.ITEMS).filter(k => !live || k !== 'swap').forEach(k => { const it = DT.ITEMS[k]; const b = btn('sitem', '<div class="ic">' + it.svg + '</div><b>' + it.name + '</b><span class="pr">★ ' + it.cost + '</span><span class="own"></span>', () => {
       if (p.score < it.cost || p.items[k] >= maxItem) { DT.sfx.bad(); return; } p.score -= it.cost; p.items[k]++; DT.sfx.coin(); t = 0; upd(); if (DT.onScore) DT.onScore(); }); b.dataset.k = k; row.appendChild(b); });
     const out = btn('big go', '나가기', () => { if (done) return; done = true; un(); resolve(); }); card.appendChild(out); upd();
-    const un = DT.reg(dt => { if (done) return; t += dt; bar.firstChild.style.width = Math.max(0, 100 - t / 8 * 100) + '%'; if (t >= 8) { done = true; un(); resolve(); } });
+    const un = DT.reg(dt => { if (done) return; t += dt; bar.firstChild.style.width = Math.max(0, 100 - t / max * 100) + '%'; if (t >= max) { done = true; un(); resolve(); } });
     if (DT.AUTO && DT.AUTO !== 'idle') { setTimeout(() => { const k = p.score >= 2 && !p.items.shield ? 'shield' : null; if (k) row.querySelector('[data-k=shield]').dispatchEvent(new Event('pointerdown')); setTimeout(() => out.dispatchEvent(new Event('pointerdown')), 200); }, 150); }
   });
 };
