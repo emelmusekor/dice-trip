@@ -13,13 +13,14 @@ DT.store = {
   get(k, d) { try { const v = localStorage.getItem(K + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(K + k, JSON.stringify(v)); } catch (e) {} }
 };
-window.onerror = (m, s, l) => { document.title = 'ERR ' + m + ' @' + l; if (DT.errs) DT.errs.push(m + '@' + l); };
+window.onerror = (m, s, l) => { if (DT.AUTO) document.title = 'ERR ' + m + ' @' + l; if (DT.errs) DT.errs.push(m + '@' + l); };
 DT.errs = [];
-window.addEventListener('unhandledrejection', e => { if (e.reason && e.reason.abort) return; document.title = 'ERR ' + (e.reason && e.reason.message || e.reason); DT.errs.push(String(e.reason && e.reason.stack || e.reason)); });
+window.addEventListener('unhandledrejection', e => { if (e.reason && e.reason.abort) return; if (DT.AUTO) document.title = 'ERR ' + (e.reason && e.reason.message || e.reason); DT.errs.push(String(e.reason && e.reason.stack || e.reason)); });
 
 const q = DT.q = new URLSearchParams(location.search);
 DT.AUTO = q.has('auto') ? (q.get('auto') || 'good') : null;
 DT.SLOWISH = DT.AUTO === 'slow' || DT.AUTO === 'mid';
+DT.PACE = +q.get('pace') || 0;
 DT.badStep = () => DT.AUTO === 'bad' || (DT.AUTO === 'mid' && Math.random() < .2);
 DT.TS = DT.AUTO ? (+q.get('ts') || 6) : 1;
 DT.paused = false; DT.RUN = 0; DT.gameTime = 0;
@@ -38,7 +39,7 @@ setInterval(() => {
   DT.gameTime += dt;
   const cur = anims; anims = [];
   cur.forEach(a => { a.t += dt; if (a.fn) a.fn(Math.min(1, a.t / a.dur)); if (a.t >= a.dur) a.res(); else anims.push(a); });
-  Array.from(tickers).forEach(f => { try { f(dt); } catch (e) { document.title = 'ERR ' + e.message; DT.errs.push(e.stack); } });
+  Array.from(tickers).forEach(f => { try { f(dt); } catch (e) { if (DT.AUTO) document.title = 'ERR ' + e.message; DT.errs.push(e.stack); } });
 }, 16);
 
 /* ---------- 소리 ---------- */
@@ -71,12 +72,14 @@ DT.setSnd = on => { DT.snd = on; DT.store.set('snd', on); };
 let voice = null;
 function pickVoice() { try { const v = speechSynthesis.getVoices(); voice = v.find(x => /^en[-_]US/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null; } catch (e) {} }
 try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
-DT.canSay = () => { try { return !!(DT.snd && window.speechSynthesis && speechSynthesis.getVoices().length); } catch (e) { return false; } };
+let silent = false, unhear = null; // 읽어 주기가 시작되지 않는 기기면 들을 말을 글자로 보여 줘요
+DT.canSay = () => { try { return !!(DT.snd && !silent && window.speechSynthesis && speechSynthesis.getVoices().some(v => /^en/i.test(v.lang))); } catch (e) { return false; } };
 DT.say = (text, rate) => {
   if (!DT.snd || !text) return; try {
     speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/＿+/g, ' blank '));
-    u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = rate || (DT.grade === 4 ? .8 : .95); speechSynthesis.speak(u);
+    u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = rate || (DT.grade === 4 ? .8 : .95); if (unhear) unhear();
+    unhear = ENGR.hear(u, () => { silent = true; DT.$$('.lstxt').forEach(x => x.classList.add('show')); }, () => { silent = false; }); speechSynthesis.speak(u);
   } catch (e) {}
 };
-DT.stopSay = () => { try { speechSynthesis.cancel(); } catch (e) {} };
+DT.stopSay = () => { try { if (unhear) unhear(); speechSynthesis.cancel(); } catch (e) {} };
 })();

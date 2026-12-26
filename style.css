@@ -263,3 +263,24 @@ body.g6 .pcard.bad .fb{color:#ff9a8a}
 
 /* 넓은 화면(교실 TV 1920)에서 단원 카드를 가운데 알맞은 폭으로 (2026-12-16) */
 #title>.gradeRow,#title #unitGrid{width:100%;max-width:1180px;margin-left:auto;margin-right:auto;box-sizing:border-box}
+
+/* 읽기 쉬운 색·누르기 쉬운 크기 */
+body.g6{--acc:#6553ee}
+.uc .no{opacity:1}body.g4 .uc .no{color:#c25a00}body.g6 .uc .no{color:var(--acc2)}
+.uc small{opacity:.85;font-size:13px}
+body.g4 :is(.mb.on,.chh b,.node .nn,#hudRound,.tag,.spk,.chips .ch){color:#3b1d00}
+.tag.mini{background:#7d3fe0;color:#fff!important}.tag.chn{background:#c93a78;color:#fff!important}.pcard.duel .tag{background:#c23362;color:#fff!important}.pcard.boss .tag{background:#c92f2f;color:#fff!important}
+.tag.shop,.pcard.dbl .tag{color:#3b1d00}
+.big,.big.go,#rollBtn.ready{background:linear-gradient(#e56a00,#c94f00)}body.g6 .big{background:linear-gradient(#7a68f5,#5a46e0)}
+.node.lock{opacity:1;filter:none;box-shadow:none;background:rgba(255,255,255,.5);color:#5d5238}.node.lock .nn,.node.boss.lock .nn,.node.bonus.lock .nn{background:#6b6250;color:#fff!important}
+body.g6 .node.lock,body.g6 .node.boss.lock{background:rgba(255,255,255,.08);color:#c3caee}body.g6 .node.lock .nn{background:#4a55a0;color:#fff}
+.node.boss.lock{background:rgba(255,190,190,.5)}.node.bonus.lock{background:rgba(255,236,160,.6)}
+body.g6 .node.bonus.lock{background:rgba(255,211,74,.18);color:#ffe9a8}.node .nm{font-size:14px}
+.card h2.w{color:#b06500}.rk b,.chip .cs,.sitem .pr,.shopstar{color:#a05a00}body.g6 :is(.rk b,.chip .cs,.sitem .pr,.shopstar){color:#ffd34a}
+body.g4 .hits{color:#b85000}body.g6 .hits{color:var(--acc2)}
+.tfb.yes{background:#1f86e8}.tfb.no{background:#e2483a}
+.foot{font-size:15px;gap:6px}.foot a{opacity:1;display:inline-flex;align-items:center;min-height:40px;padding:0 10px}
+.rev{display:flex;gap:8px;justify-content:center;align-items:stretch;flex-wrap:wrap;max-width:620px}
+.rev>b{font-size:15px;width:100%;text-align:center}
+.rvi{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid rgba(0,0,0,.18);background:#fff;color:#23180c;border-radius:14px;padding:6px 14px;font-weight:900;font-size:17px;line-height:1.25;min-height:46px;max-width:290px;cursor:pointer}
+.rvi small{font-weight:700;font-size:13px;color:#5a4a38}

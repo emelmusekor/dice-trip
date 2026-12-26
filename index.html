@@ -2,6 +2,13 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>주사위 영어 여행</title>
+<meta name="description" content="초등 4·6학년 영어 낱말과 문장을 맞히며 주사위를 굴리는 말판 게임">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%23fff' stroke='%232d3a66' stroke-width='5'/%3E%3Ccircle cx='20' cy='20' r='6' fill='%23ff5a6a'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23ff5a6a'/%3E%3Ccircle cx='44' cy='44' r='6' fill='%23ff5a6a'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="주사위 영어 여행">
+<meta property="og:description" content="초등 4·6학년 영어 낱말과 문장을 맞히며 주사위를 굴리는 말판 게임">
+<meta property="og:image" content="https://emelmusekor.github.io/shots/dice-trip.webp">
+<meta property="og:url" content="https://emelmusekor.github.io/dice-trip/">
 <link rel="stylesheet" href="style.css">
 </head><body class="g4">
 <div id="app">
@@ -38,7 +45,7 @@
    <div id="toast"></div>
    <div id="pov" class="ov"><div id="pcard" class="pcard"></div></div>
   </div>
-  <div id="bar"><div id="items"></div><button id="rollBtn" disabled></button></div>
+  <div id="bar"><div id="items"></div><button id="rollBtn" aria-label="주사위 굴리기" disabled></button></div>
   <div id="pauseBox" class="ov"><div class="card"><h2>잠깐 멈춤</h2><button id="pResume" class="big go">계속</button><button class="pill sndBtn"></button><button id="pQuit" class="pill">나가기</button></div></div>
   <div id="resultBox" class="ov"><div class="card" id="resCard"></div></div>
  </section>
@@ -64,6 +71,7 @@
 <script src="classlink-config.js"></script>
 <script src="classlink.js" data-game="dt"></script>
 <script src="content.js"></script>
+<script src="engrule.js"></script>
 <script src="qgen.js"></script>
 <script src="core.js"></script>
 <script src="art.js"></script>

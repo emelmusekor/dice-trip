@@ -158,8 +158,8 @@ function mkPlayers(g, b, cfg) {
   const others = shuffle(sk.filter(s => s !== mine)); const list = [];
   const ncpu = H === 1 ? (g === 4 ? 2 : 3) : 0;
   for (let i = 0; i < H; i++) list.push({ human: true, skin: i === 0 ? mine : others.shift(), hat: i === 0 ? dress[g].hat : 'none', name: H === 1 ? '나' : (i + 1) + 'P' });
-  const base = (g === 4 ? .56 + .011 * b : .58 + .012 * b) + (cfg.gim === 'boss' ? .06 : 0) - (cfg.gim === 'speed' ? .04 : 0);
-  for (let i = 0; i < ncpu; i++) { const s = others.shift(); list.push({ human: false, skin: s, hat: ['none', 'ribbon', 'glasses', 'crown', 'star'][rnd(5)], name: s.name, skill: Math.min(.9, base + (i - (ncpu - 1) / 2) * .07) }); }
+  const base = (g === 4 ? .56 + .011 * b : .62 + .018 * b) + (cfg.gim === 'boss' ? .06 : 0) - (cfg.gim === 'speed' ? .04 : 0);
+  for (let i = 0; i < ncpu; i++) { const s = others.shift(); list.push({ human: false, skin: s, hat: ['none', 'ribbon', 'glasses', 'crown', 'star'][rnd(5)], name: s.name, skill: Math.min(.93, base + (i - (ncpu - 1) / 2) * .07) }); }
   const inv = bagItems();
   list.forEach((p, i) => { p.id = i; p.score = 0; p.pos = 0; p.dist = 0; p.items = p.human ? Object.assign({}, inv) : { dice2: 0, shield: 0, swap: 0 }; p.x = 0; p.y = 0; p.z = 0; });
   return list;
@@ -190,7 +190,7 @@ async function startBoard(g, u, b) {
   try { CL.begin(); } catch (e) {}
   if (!(DT.AUTO)) DT.unlockAudio();
   const run = DT.RUN;
-  try { await runBoard(); } catch (e) { if (!(e && e.abort)) { document.title = 'ERR ' + (e && e.message); DT.errs.push(String(e && e.stack)); throw e; } }
+  try { await runBoard(); } catch (e) { if (!(e && e.abort)) { if (DT.AUTO) document.title = 'ERR ' + (e && e.message); DT.errs.push(String(e && e.stack)); throw e; } }
 }
 
 /* ================= 칠판(그리기) ================= */
@@ -308,7 +308,7 @@ async function runBoard() {
   for (let r = 1; r <= B.R; r++) {
     B.round = r; refreshChips();
     if (B.cfg.gim === 'boss' && (r === 3 || r === 6)) await bossStrike();
-    for (const p of B.players) { await turn(p); }
+    for (const p of B.players) { await turn(p); if (gone()) return endBoard(); }
   }
   await endBoard();
 }
@@ -341,14 +341,17 @@ function streakUp(p, ok) { // 연속 정답: 3·5·7번째 연속 정답마다 +
   if (!p || !p.human) return;
   B.asked = (B.asked || 0) + 1;
   if (!ok) { B.wrong = (B.wrong || 0) + 1; if (p.streak >= 3) toast('연속이 끊겼어요', 700); p.streak = 0; refreshChips(); return; }
-  p.streak = (p.streak || 0) + 1;
+  p.streak = (p.streak || 0) + 1; B.right = (B.right || 0) + 1;
   if (p.streak >= 3) { gain(p, 1); toast('🔥 연속 ' + p.streak + '! +1★', 900); DT.sfx.coin(); }
   refreshChips();
 }
+/* 손을 떼고 있으면 판이 끝나요: 아무것도 누르지 않고 세 문제를 이어서 넘기면 끝 */
+function noteIdle(res) { B.idle = res.idle ? (B.idle || 0) + 1 : 0; }
+const gone = () => B.players.filter(x => x.human).length === 1 && (B.idle || 0) >= 3;
 function afterQ(spec, res) {
-  streakUp(B.active, res.ok);
+  noteIdle(res); streakUp(B.active, res.ok);
   if (res.ok) { if (spec.key) markLearn(spec); if (spec.retry) B.redo++; }
-  else if (spec.key && !spec.retry && /^(w|s):/.test(spec.key) && spec.kind !== 'spot') B.missed.push({ key: spec.key, kind: spec.kind, u: spec.u || B.u, at: B.qTurn });
+  else if (noteMiss(spec) && spec.key && !spec.retry && /^(w|s):/.test(spec.key) && spec.kind !== 'spot') B.missed.push({ key: spec.key, kind: spec.kind, u: spec.u || B.u, at: B.qTurn });
 }
 async function tileQ(p, tag, cls, secs) { // 칸에서 걸리는 문제. 컴퓨터는 실력대로
   if (!p.human) return Math.random() < p.skill;
@@ -384,31 +387,34 @@ async function hopTo(p, idx, ms, count) {
 }
 const skill = p => p.human ? .7 : p.skill;
 function pickUnit() { const cfg = B.cfg; if (cfg.endless) return 1 + rnd(B.u); if (cfg.gim === 'review' && B.u > 1 && Math.random() < .6) return 1 + rnd(B.u - 1); return B.u; }
-function nextQ() {
+const QUICK = ['listenPic', 'pic', 'mean', 'meanRev', 'listenKo', 'tf', 'first'];
+function nextQ(quick) { // quick: 대결·보스 번개처럼 짧은 시간에 푸는 문제는 낱말만
   const cfg = B.cfg; let spec = null;
-  if (B.missed.length && B.qTurn - B.missed[0].at >= 2 && Math.random() < .55) { const m = B.missed.shift(); const c = QG.ctx(B.g, m.u); const items = m.key.startsWith('w:') ? c.W : c.S; const it = items.find(x => x.en === m.key.slice(2)); if (it) { spec = QG.makeQ(c, m.kind, it); if (spec) { spec.retry = 1; spec.u = m.u; } } }
-  if (!spec) { const u = pickUnit(); const kinds = shuffle(cfg.k); spec = QG.gen(B.g, u, kinds.concat(['mean']), B.used); if (spec) { spec.u = u; if (spec.useKey) B.used[spec.useKey] = (B.used[spec.useKey] || 0) + 1; } }
+  if (!quick && B.missed.length && B.qTurn - B.missed[0].at >= 2 && Math.random() < .55) { const m = B.missed.shift(); const c = QG.ctx(B.g, m.u); const items = m.key.startsWith('w:') ? c.W : c.S; const it = items.find(x => x.en === m.key.slice(2)); if (it) { spec = QG.makeQ(c, m.kind, it); if (spec) { spec.retry = 1; spec.u = m.u; } } }
+  if (!spec) { const u = pickUnit(); const kinds = shuffle(quick ? (cfg.k.filter(k => QUICK.includes(k)).length ? cfg.k.filter(k => QUICK.includes(k)) : ['mean', 'meanRev']) : cfg.k); spec = QG.gen(B.g, u, kinds.concat(['mean']), B.used); if (spec) { spec.u = u; if (spec.useKey) B.used[spec.useKey] = (B.used[spec.useKey] || 0) + 1; } }
   B.qTurn++; return spec;
 }
-function qTime(spec) { let t = B.cfg.t; if (spec.kind === 'spell' || spec.kind === 'order') t += 5; if (spec.kind === 'spot' || spec.kind === 'blank') t += 2; return t; }
+function qTime(spec) { let t = B.cfg.t; if (spec.kind === 'spell' || spec.kind === 'order') t += 5; if (spec.kind === 'spot' || spec.kind === 'blank') t += 2;
+  const fast = B.cfg.gim === 'speed'; // 긴 영어 문장은 읽을 시간을 글자 수만큼 더 줘요
+  t += Math.round(ENGR.extra([spec.prompt].concat(spec.cards ? spec.cards.map(c => c.t) : [], spec.kind === 'listenSent' && !DT.canSay() ? spec.say : ''), fast ? 18 : 11, fast ? 6 : 10)); return t; }
 const bonusMode = () => B.cfg.gim === 'bonus';
 async function qEvent(p) {
   const dbl = B.cfg.gim === 'double'; const win = dbl ? 4 : 3, lose = bonusMode() ? 0 : -1;
   const spec = p.human ? nextQ() : null;
   if (!p.human) { await DT.sleep(60); const ok = Math.random() < p.skill; gain(p, ok ? win : lose); await DT.sleep(60); return; }
   const res = await DT.askQ(spec, { time: qTime(spec), tag: spec.retry ? '한 번 더!' : dbl ? '별 두 배 문제' : '문제', cls: dbl ? 'dbl' : '', praise: spec.retry ? '이제 알아요!' : '정답!' }); DT.closePanel();
-  streakUp(p, res.ok);
-  if (res.ok) { gain(p, win); if (spec.key && !p.mastSkip) markLearn(spec); } else { gain(p, lose); if (spec.key && !spec.retry && /^(w|s):/.test(spec.key) && spec.kind !== 'spot') B.missed.push({ key: spec.key, kind: spec.kind, u: spec.u || B.u, at: B.qTurn }); }
+  noteIdle(res); streakUp(p, res.ok);
+  if (res.ok) { gain(p, win); if (spec.key && !p.mastSkip) markLearn(spec); } else { gain(p, lose); if (noteMiss(spec) && spec.key && !spec.retry && /^(w|s):/.test(spec.key) && spec.kind !== 'spot') B.missed.push({ key: spec.key, kind: spec.kind, u: spec.u || B.u, at: B.qTurn }); }
   if (res.ok && spec.retry) B.redo++;
   await DT.sleep(200);
 }
-function markLearn(spec) { if (B.endlessNoMast) return; if (B.players.indexOf(B.active) !== 0) return; const P = up(B.g, spec.u || B.u); if (!P.mast[spec.key]) { P.mast[spec.key] = 1; saveProg(B.g); B.newMast++; B.learned.push(spec.key.slice(2)); } }
+function markLearn(spec, who) { if (B.endlessNoMast) return; if (B.players.indexOf(who || B.active) !== 0) return; const P = up(B.g, spec.u || B.u); if (!P.mast[spec.key]) { P.mast[spec.key] = 1; saveProg(B.g); B.newMast++; B.learned.push(spec.key.slice(2)); } }
 function pickMini() { const ok = shuffle(B.cfg.m).filter(k => QG.miniOK(k, B.g, B.u)); const fresh = ok.filter(k => !B.minis.includes(k)); const k = (fresh[0] || ok[0] || ALLM.find(x => QG.miniOK(x, B.g, B.u))); B.minis.push(k); return k; }
 const MREW = [-1, 1, 2, 4];
 async function mEvent(p) {
   const kind = pickMini();
   if (!p.human) { await DT.sleep(80); let s = 0; for (let i = 0; i < 3; i++) if (Math.random() < p.skill) s++; const r = MREW[s]; gain(p, bonusMode() && r < 0 ? 0 : r); await DT.sleep(60); return; }
-  const s = await DT.runMini(kind, B.g, B.u, { slow: B.cfg.gim === 'speed' ? .9 : 1 }); DT.closePanel(); let r = MREW[Math.max(0, s)]; if (bonusMode() && r < 0) r = 0; gain(p, r); await DT.sleep(200);
+  const s = await DT.runMini(kind, B.g, B.u, { slow: B.cfg.gim === 'speed' ? .9 : 1 }); DT.closePanel(); if (s > 0) B.right = (B.right || 0) + 1; let r = MREW[Math.max(0, s)]; if (bonusMode() && r < 0) r = 0; gain(p, r); await DT.sleep(200);
 }
 const CARDS = [{ k: 'star2', w: 3, t: '별 비!', d: '+2★' }, { k: 'again', w: 2, t: '한 번 더!', d: '주사위를 또 굴려요' }, { k: 'jump3', w: 2, t: '바람 타고!', d: '앞으로 3칸' }, { k: 'swap', w: 1, t: '자리 바꾸기!', d: '누군가와 바뀌어요' }, { k: 'bag', w: 1, t: '별 주머니!', d: '+3★' }, { k: 'gift', w: 1, t: '선물 상자!', d: '방패를 얻어요' }];
 async function cEvent(p) {
@@ -452,14 +458,15 @@ async function landing(p) {
 }
 async function duel(p, o) {
   toast('스피드 대결!', 800); DT.sfx.card(); await DT.sleep(500); let pw;
-  if (p.human) { const spec = nextQ(); const t = Math.random() < o.skill ? 3.2 + Math.random() * 3 : 99; const res = await DT.askQ(spec, { time: 8, tag: '대결! vs ' + o.name, cls: 'duel', opp: { name: o.name, t }, praise: '내가 먼저!' }); DT.closePanel(); pw = res.ok; if (!res.lost) streakUp(p, res.ok); if (res.ok && spec.key) markLearn(spec); }
+  const me = p.human ? p : o.human ? o : null, foe = me === p ? o : p;
+  if (me) { const spec = nextQ(true); const t = Math.random() < foe.skill ? 3.6 + Math.random() * 3 : 99; const res = await DT.askQ(spec, { time: 8, tag: '대결! vs ' + foe.name, cls: 'duel', opp: { name: foe.name, t }, praise: '내가 먼저!' }); DT.closePanel(); pw = res.ok === (me === p); noteIdle(res); if (!res.lost) streakUp(me, res.ok); if (res.ok && spec.key) markLearn(spec, me); }
   else { pw = Math.random() < .5; await DT.sleep(300); }
   const w = pw ? p : o, l = pw ? o : p; gain(w, 1); gain(l, -1); await DT.sleep(300);
 }
 async function bossStrike() {
   B.bossBlink = 1; toast(B.g === 4 ? '으르렁! 곰 대장의 번개!' : '위잉! 블랙홀 번개!', 1500); DT.sfx.boom(); shakeStage(); await DT.sleep(1100);
   for (const p of B.players) { B.active = p; refreshChips();
-    if (p.human) { const spec = nextQ(); const res = await DT.askQ(spec, { time: 6, tag: '보스 번개!', cls: 'boss', praise: '막아 냈어요!' }); DT.closePanel(); streakUp(p, res.ok); if (res.ok) { gain(p, 2); if (spec.key) markLearn(spec); } else if (p.items.shield > 0) { p.items.shield--; floatTxt(p, '방패!', 'up'); } else gain(p, -2); await DT.sleep(300); }
+    if (p.human) { const spec = nextQ(true); const res = await DT.askQ(spec, { time: 7, tag: '보스 번개!', cls: 'boss', praise: '막아 냈어요!' }); DT.closePanel(); noteIdle(res); streakUp(p, res.ok); if (res.ok) { gain(p, 2); if (spec.key) markLearn(spec); } else if (p.items.shield > 0) { p.items.shield--; floatTxt(p, '방패!', 'up'); } else gain(p, -2); await DT.sleep(300); }
     else { if (Math.random() < p.skill) gain(p, 2); else if (p.items.shield > 0) p.items.shield--; else gain(p, -2); await DT.sleep(200); } }
   B.active = null; B.bossBlink = 0; updateBar(B.hero);
 }
@@ -471,18 +478,19 @@ async function endBoard() {
     const bn = n >= 6 && w === 0 ? 4 : n >= 8 && w === 1 ? 2 : 0;
     if (bn) { sparkle(h0, 14); DT.sfx.good(); toast(w === 0 ? '전부 맞혔어요! +' + bn + '★' : '하나만 틀렸어요! +' + bn + '★', 1700); await DT.sleep(300); gain(h0, bn); B.perfect = w === 0 ? 2 : 1; await DT.sleep(1400); } }
   const ps = B.players.slice(); const order = ps.slice().sort((a, b) => (b.score - a.score) || ((b.human ? 1 : 0) - (a.human ? 1 : 0)) || (a.id - b.id));
-  const hero = B.hero, rank = order.indexOf(hero) + 1, n = ps.length; let stars = (rank < n && hero.score > 0) ? [3, 2, 1][rank - 1] || 1 : 0; const win = stars > 0; const g = B.g, u = B.u, b = B.b;
+  const hero = B.hero, rank = order.indexOf(hero) + 1, n = ps.length; let stars = (rank < n && hero.score > 0 && (B.right || 0) > 0 && !gone()) ? [3, 2, 1][rank - 1] || 1 : 0; const win = stars > 0; const g = B.g, u = B.u, b = B.b;
   let newSticker = false, gained = 0, bestNew = false;
   if (B.cfg.endless) { const P = up(g, u); stars = 0; gained = Math.floor(hero.score / 2); if (hero.score > (P.end || 0)) { P.end = hero.score; bestNew = true; saveProg(g); } }
   else { gained = win ? hero.score + stars * 2 : Math.floor(hero.score / 2); if (win) { const P = up(g, u); if (P.st[b - 1] === 0) newSticker = true; if (stars > P.st[b - 1]) P.st[b - 1] = stars; saveProg(g);
       try { CL.round({ grade: g, unit: u, round: b, stars, done: cleared(g, u), starSum: starSum(g, u), learned: mastN(g, u), total: unitTotal(g, u), redo: B.redo }); } catch (e) {} } }
   addCoins(gained); win ? DT.sfx.win() : DT.sfx.lose();
   const secs = Math.round(DT.gameTime - B.t0);
-  document.title = 'END ' + (win ? 'win' : 'lose') + ' rank' + rank + '/' + n + ' stars' + stars + ' score' + hero.score + ' secs' + secs + ' b' + b;
+  if (DT.AUTO) document.title = 'END ' + (win ? 'win' : 'lose') + ' rank' + rank + '/' + n + ' stars' + stars + ' score' + hero.score + ' secs' + secs + ' b' + b;
   if (window.__log) window.__log.push({ g, u, b, name: B.cfg.n, win, rank, n, stars, score: hero.score, secs, qs: (DT.qn || 0) - B.q0, mast: B.newMast, errs: DT.errs.length, scores: ps.map(x => x.score) });
   showResult({ order, rank, n, stars, win, gained, newSticker, bestNew, hero });
   if (DT.AUTO && window.__chain) window.__chain();
 }
+function noteMiss(spec) { const en = spec.key ? spec.key.slice(2) : spec.answer; if (en && ENGR.koOf(B.g, en)) { B.missAll = (B.missAll || []).filter(x => x !== en).concat(en); } return true; }
 function showResult(r) {
   const g = B.g, b = B.b, card = $('#resCard'); const multi = B.players.filter(x => x.human).length > 1; const top = r.order[0];
   const title = B.cfg.endless ? (r.bestNew ? '최고 기록!' : '끝없는 여행 끝!') : multi ? top.name + ' 우승!' : r.rank === 1 ? '우승!' : r.win ? r.rank + '등!' : '아쉬워요!';
@@ -492,8 +500,9 @@ function showResult(r) {
   h += '<div class="rcoin">● +' + r.gained + '</div>';
   if (B.perfect) h += '<div class="rlearn">' + (B.perfect === 2 ? '문제를 전부 맞혔어요!' : '딱 하나만 틀렸어요!') + '</div>';
   if (B.learned.length) h += '<div class="rlearn">새로 익혔어요 ' + B.learned.slice(0, 5).map(x => '<em>' + x + '</em>').join('') + (B.learned.length > 5 ? ' 외 ' + (B.learned.length - 5) : '') + '</div>';
+  if (B.missAll && B.missAll.length) h += '<div class="rev"><b>다시 볼 말</b>' + B.missAll.slice(-3).map(x => '<button class="rvi"><span>' + x + '</span><small>' + ENGR.koOf(g, x) + '</small></button>').join('') + '</div>';
   if (r.newSticker) h += '<div class="rstk">' + DT.stickerSVG(g, b, r.stars >= 3) + '<span>새 스티커!</span></div>';
-  card.innerHTML = h; card.querySelectorAll('.pc').forEach(s => { const p = B.players[+s.dataset.i]; s.appendChild(DT.pieceCanvas(p.skin, p.hat, 34)); });
+  card.innerHTML = h; card.querySelectorAll('.rvi').forEach(x => { x.onclick = () => DT.say(x.firstChild.textContent); }); card.querySelectorAll('.pc').forEach(s => { const p = B.players[+s.dataset.i]; s.appendChild(DT.pieceCanvas(p.skin, p.hat, 34)); });
   const row = el('div', 'rbtn'); const nextOK = !B.cfg.endless && r.win && b < NB;
   if (nextOK) row.appendChild(DT.btn('big go', '다음 판', () => { DT.sfx.tap(); startBoard(g, B.u, b + 1); }));
   row.appendChild(DT.btn('big' + (nextOK ? '' : ' go'), r.win && !B.cfg.endless ? '다시' : '한 번 더', () => { DT.sfx.tap(); startBoard(g, B.u, b); }));
@@ -527,7 +536,8 @@ DT.$$('.sndBtn').forEach(b => b.onclick = () => { DT.unlockAudio(); toggleSnd();
   const q = DT.q; const g0 = +q.get('g'); if (g0 === 4 || g0 === 6) sel.g = g0; DT.grade = sel.g;
   if (q.has('p')) humans = Math.max(1, Math.min(4, +q.get('p') || 1));
   refreshSnd(); requestAnimationFrame(draw); renderTitle();
-  try { CL.mount($('#clHost')); CL.ready(function (i) { if (i.grade && !q.get('g')) { sel.g = i.grade; store.set('sel', sel); if (cur === 'title') renderTitle(); } }); } catch (e) {}
+  try { CL.mount($('#clHost')); CL.ready(function (i) { if (i.grade && !q.get('g') && cur === 'title') { sel.g = i.grade; store.set('sel', sel); renderTitle(); } });
+    CL.back(() => { if (cur === 'title') return false; if (cur === 'play') { if (B && !B.over) { pause(!DT.paused); return true; } DT.abort(); $('#resultBox').classList.remove('show'); openStages(sel.u); return true; } (cur === 'my' || cur === 'coll') && backTo === 'stages' ? openStages(sel.u) : renderTitle(); return true; }); } catch (e) {}
   window.__dt = { cEvent, jEvent, mEvent, qEvent, get B() { return B; }, sel, prog, startBoard, up, openStages, units, BOARDS, get coins() { return coins; } };
   const u = +q.get('u'); if (u >= 1 && u <= 12) { sel.u = u; openStages(u); }
   const bb = +q.get('b');

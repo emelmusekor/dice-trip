@@ -15,8 +15,13 @@ function wordConflict(a, b) {
   if (a.emoji && a.emoji === b.emoji) return true;
   return false;
 }
+const E = root.ENGR || (typeof globalThis !== 'undefined' && globalThis.ENGR);
+const picClash = (a, b) => wordConflict(a, b) || E.near(a.en, b.en); // 그림으로 보여 줄 때는 헷갈리는 짝도 피해요
+const isI = t => /^I($|')/.test(t);
 const strip = t => t.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '');
 const lower = s => s.toLowerCase();
+
+const koSame = (a, b) => { const x = koTok(a), y = koTok(b); return x.every(t => y.includes(t)) || y.every(t => x.includes(t)); }; // 우리말 뜻이 거의 같은 문장
 
 function make(C) {
   const units = g => C['g' + g];
@@ -38,6 +43,7 @@ function make(C) {
       if (out.length >= n) break;
       if (x.en === w.en || wordConflict(w, x)) continue;
       if (needEmoji && !x.emoji) continue;
+      if (needEmoji && (E.vague(x.en) || E.near(w.en, x.en) || out.some(y => E.near(y.en, x.en)))) continue;
       if (extraOK && !extraOK(x)) continue;
       if (out.some(y => wordConflict(y, x))) continue;
       out.push(x);
@@ -55,7 +61,7 @@ function make(C) {
 
   /* ----- 문제 종류별 만들기: 못 만들면 null ----- */
   const K = {};
-  K.listenPic = (c, w) => { if (!w.emoji) return null; const d = distract(c, w, c.N - 1, true); if (d.length < c.N - 1) return null;
+  K.listenPic = (c, w) => { if (!w.emoji || E.vague(w.en)) return null; const d = distract(c, w, c.N - 1, true); if (d.length < c.N - 1) return null;
     return { kind: 'listenPic', say: w.en, key: 'w:' + w.en, prompt: '', ans: w.en, cards: shuffle([opt(w.emoji, true, { emoji: 1 })].concat(d.map(x => opt(x.emoji, false, { emoji: 1 })))), grid: 1 }; };
   K.listenKo = (c, w) => { const d = distract(c, w, c.N - 1); if (d.length < c.N - 1) return null;
     return { kind: 'listenKo', say: w.en, key: 'w:' + w.en, prompt: '', ans: w.ko, cards: shuffle([opt(w.ko, true)].concat(d.map(x => opt(x.ko, false)))) }; };
@@ -63,8 +69,9 @@ function make(C) {
     return { kind: 'mean', say: w.en, key: 'w:' + w.en, prompt: w.en, emoji: w.emoji || '', ans: w.ko, cards: shuffle([opt(w.ko, true)].concat(d.map(x => opt(x.ko, false)))) }; };
   K.meanRev = (c, w) => { const d = distract(c, w, c.N - 1); if (d.length < c.N - 1) return null;
     return { kind: 'meanRev', key: 'w:' + w.en, prompt: w.ko, ans: w.en, cards: shuffle([opt(w.en, true)].concat(d.map(x => opt(x.en, false)))) }; };
-  K.pic = (c, w) => { if (!w.emoji) return null; const d = distract(c, w, c.N - 1, false, x => x.en !== w.en); if (d.length < c.N - 1) return null;
-    return { kind: 'pic', key: 'w:' + w.en, prompt: '', big: w.emoji, ans: w.en, cards: shuffle([opt(w.en, true)].concat(d.map(x => opt(x.en, false)))) }; };
+  K.pic = (c, w) => { if (!w.emoji) return null; const d = distract(c, w, c.N - 1, false, x => !E.near(w.en, x.en)); if (d.length < c.N - 1) return null;
+    return { kind: 'pic', key: 'w:' + w.en, prompt: E.vague(w.en) ? w.ko : '', // 뜻이 바로 안 떠오르는 그림에는 우리말을 붙여요
+      big: w.emoji, ans: w.en, cards: shuffle([opt(w.en, true)].concat(d.map(x => opt(x.en, false)))) }; };
   K.first = (c, w) => { const a = w.en; if (!/^[A-Za-z]/.test(a)) return null; const L = lower(a[0]);
     const alphabet = 'abcdefghijklmnopqrstuvwxyz'.split('').filter(x => x !== L);
     const pool = shuffle(c.GW.map(x => lower(x.en[0])).filter(x => /[a-z]/.test(x) && x !== L)); const ds = [];
@@ -77,26 +84,31 @@ function make(C) {
   K.spell = (c, w) => { if (!spellable(w, c.g)) return null; const a = w.en.replace(/ /g, '').toLowerCase(); const ch = a.split('');
     if (new Set(ch).size < 2) return null;
     return { kind: 'spell', key: 'w:' + w.en, say: w.en, prompt: w.ko, big: w.emoji || '', answer: a, chips: scrambleList(ch) }; };
-  K.tf = (c, w) => { const truth = Math.random() < .5; const em = !!w.emoji; const d = distract(c, w, 1, em)[0]; if (!d) return null;
+  K.tf = (c, w) => { const truth = Math.random() < .5; const em = !!w.emoji && !E.vague(w.en); const d = distract(c, w, 1, em)[0]; if (!d) return null;
     return { kind: 'tf', key: 'w:' + w.en, say: w.en, left: em ? (truth ? w.emoji : d.emoji) : (truth ? w.ko : d.ko), emoji: em ? 1 : 0, en: w.en, truth, ans: truth ? 'O' : 'X' }; };
-  K.sentKo = (c, s) => { const d = shuffle(c.S).filter(x => x.en !== s.en && x.ko !== s.ko && !koTok(x.ko).every(t => koTok(s.ko).includes(t))); if (d.length < c.N - 1) return null;
+  K.sentKo = (c, s) => { const d = shuffle(c.S).filter(x => x.en !== s.en && x.ko !== s.ko && !koSame(x.ko, s.ko)); if (d.length < c.N - 1) return null;
     return { kind: 'sentKo', say: s.en, key: 's:' + s.en, prompt: s.en, ans: s.ko, cards: shuffle([opt(s.ko, true)].concat(d.slice(0, c.N - 1).map(x => opt(x.ko, false)))), long: 1 }; };
   K.listenSent = (c, s) => { const q = K.sentKo(c, s); if (!q) return null; q.kind = 'listenSent'; q.prompt = ''; q.auto = 0; return q; };
-  K.sentEn = (c, s) => { const d = shuffle(c.S).filter(x => x.en !== s.en && x.ko !== s.ko); if (d.length < c.N - 1) return null;
+  K.sentEn = (c, s) => { const d = shuffle(c.S).filter(x => x.en !== s.en && x.ko !== s.ko && !koSame(x.ko, s.ko)); if (d.length < c.N - 1) return null;
     return { kind: 'sentEn', key: 's:' + s.en, prompt: s.ko, ans: s.en, cards: shuffle([opt(s.en, true)].concat(d.slice(0, c.N - 1).map(x => opt(x.en, false)))), long: 1 }; };
   K.order = (c, s) => { const t = tokens(s); if (t.length < (c.g === 4 ? 2 : 3) || t.length > 9) return null; if (new Set(t).size < 2) return null;
     return { kind: 'order', key: 's:' + s.en, say: s.en, prompt: s.ko, answer: s.en, chips: scrambleList(t) }; };
+  // 문장 가운데서도 대문자로 쓰는 말(요일·이름 등)
+  const PROPER = {}; ['g4', 'g6'].forEach(g => C[g].forEach(U => { U.words.forEach(w => { if (/^[A-Z][a-z]+$/.test(w.en)) PROPER[w.en] = 1; });
+    U.sentences.forEach(s => { const t = tokens(s); t.forEach((x, i) => { const w = strip(x); if (i > 0 && !/[.?!]$/.test(t[i - 1]) && /^[A-Z][a-z]+$/.test(w)) PROPER[w] = 1; }); }); }));
+  const plain = x => { const w = strip(x); return PROPER[w] || isI(w) ? w : lower(w); };
   K.blank = (c, s) => {
     const t = tokens(s); const wordsLow = c.W.map(w => lower(w.en));
     let idx = -1, choices = null;
+    const capOf = x => /^[A-Z]/.test(x);
     const ci = t.map((x, i) => i).filter(i => wordsLow.includes(lower(strip(t[i]))));
     shuffle(ci).some(i => { const w = c.W.find(x => lower(x.en) === lower(strip(t[i])));
-      const sk = koTok(s.ko); const d = distract(c, w, c.N - 1, false, x => !koTok(x.ko).some(z => sk.includes(z)) && !/ /.test(x.en)); if (d.length < c.N - 1 || / /.test(w.en)) return false;
-      idx = i; choices = [lower(w.en)].concat(d.map(x => lower(x.en))); return true; });
+      const sk = koTok(s.ko); const d = distract(c, w, c.N - 1, false, x => !koTok(x.ko).some(z => sk.includes(z)) && !/ /.test(x.en) && capOf(x.en) === capOf(w.en)); if (d.length < c.N - 1 || / /.test(w.en)) return false;
+      idx = i; choices = [w.en].concat(d.map(x => x.en)); return true; });
     if (idx < 0) {
-      const mine = t.map(strip).map(lower); const pool = shuffle([...new Set(c.S.flatMap(x => tokens(x).map(strip).map(lower)))]).filter(x => x && !mine.includes(x));
-      const cand = shuffle(t.map((x, i) => i).filter(i => strip(t[i]).length >= 2));
-      for (const i of cand) { if (pool.length >= c.N - 1) { idx = i; choices = [lower(strip(t[i]))].concat(pool.slice(0, c.N - 1)); break; } }
+      const mine = t.map(plain); const pool = shuffle([...new Set(c.S.flatMap(x => tokens(x).map(plain)))]).filter(x => x && !mine.includes(x) && !isI(x));
+      const cand = shuffle(t.map((x, i) => i).filter(i => strip(t[i]).length >= 2 && !isI(strip(t[i]))));
+      for (const i of cand) { const w = plain(t[i]), same = pool.filter(x => capOf(x) === capOf(w)); if (same.length >= c.N - 1) { idx = i; choices = [w].concat(same.slice(0, c.N - 1)); break; } }
     }
     if (idx < 0) return null;
     const cap = idx === 0; const fix = x => cap ? x[0].toUpperCase() + x.slice(1) : x;
@@ -108,22 +120,22 @@ function make(C) {
   K.qa = (c, item) => {
     const same = new Set(c.GQ.filter(x => x.q === item.q).map(x => x.a));
     let wrong = (item.wrong || []).concat(shuffle(c.GQ.map(x => x.a)));
-    wrong = wrong.filter(a => !same.has(a) && a !== item.a);
+    wrong = wrong.filter(a => !same.has(a) && a !== item.a && !E.fits(item.q, a)); // 질문에 맞는 대답이 될 수 있으면 빼요
     const ds = []; wrong.forEach(a => { if (ds.length < c.N - 1 && !ds.includes(a)) ds.push(a); });
     if (ds.length < c.N - 1) return null;
     return { kind: 'qa', key: null, say: item.q, prompt: item.q, sub: c.g === 4 ? item.ko[0] : '', ans: item.a, cards: shuffle([opt(item.a, true)].concat(ds.map(x => opt(x, false)))), long: 1 };
   };
   K.spot = (c) => {
-    const pool = shuffle(c.S.filter(s => { const t = tokens(s); return t.length >= 3 && t.length <= 8 && new Set(t).size >= 2; })); if (pool.length < 3) return null;
+    const all3 = c.S.filter(s => tokens(s).length >= 3); let pool = shuffle(all3.filter(s => { const t = tokens(s); return t.length <= 8 && new Set(t).size >= 2 && !/[,.?!]\s/.test(s.en); })); if (!pool.length || all3.length < 3) return null; // 쉼표 있는 문장은 섞으면 쉼표가 빠져 바로 드러나요
     const all = new Set(c.GS.map(x => x.en));
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 10; k++) {
       const bad = pool[0], t = tokens(bad); const term = (bad.en.match(/[.?!]$/) || [''])[0];
-      const bare = t.map((x, i) => { x = x.replace(/[.?!,]+$/, ''); return i === 0 && !/^I($|')/.test(x) ? x[0].toLowerCase() + x.slice(1) : x; });
-      let sh = ''; for (let z = 0; z < 24; z++) { sh = scrambleList(bare).join(' '); if (/^[A-Za-z]/.test(sh)) break; }
+      const bare = t.map((x, i) => { x = x.replace(/[.?!,]+$/, ''); return i === 0 && !isI(x) && !PROPER[x] ? x[0].toLowerCase() + x.slice(1) : x; });
+      let sh = ''; for (let z = 0; z < 24; z++) { sh = scrambleList(bare).join(' '); if (/^[A-Za-z]/.test(sh) && !E.alsoOK(bad.en, sh)) break; sh = ''; }
       if (!/^[A-Za-z]/.test(sh)) { pool.push(pool.shift()); continue; }
       sh = sh[0].toUpperCase() + sh.slice(1) + term;
-      if (sh === bad.en || all.has(sh)) { pool.push(pool.shift()); continue; }
-      const cards = shuffle([opt(sh, true)].concat(pool.slice(1, 3).map(x => opt(x.en, false))));
+      if (sh === bad.en || all.has(sh) || E.alsoOK(bad.en, sh)) { pool.push(pool.shift()); continue; }
+      const cards = shuffle([opt(sh, true)].concat(shuffle(all3.filter(x => x !== bad)).slice(0, 2).map(x => opt(x.en, false))));
       return { kind: 'spot', key: 's:' + bad.en, say: null, prompt: '이상한 문장은?', ans: sh, cards, long: 1, orig: bad.en };
     }
     return null;
@@ -151,12 +163,12 @@ function make(C) {
 
   /* ----- 미니게임 재료 ----- */
   const M = {};
-  const emoWords = c => { const a = c.W.filter(w => w.emoji); return a.length >= 6 ? a : a.concat(shuffle(c.GW.filter(w => w.emoji && !c.W.includes(w) && !a.some(x => wordConflict(x, w))))).slice(0, 8); };
-  function pickSet(c, pool, n, needEmoji) { const out = []; shuffle(pool).concat(shuffle(c.GW)).forEach(w => { if (out.length < n && (!needEmoji || w.emoji) && !out.some(x => wordConflict(x, w))) out.push(w); }); return out; }
+  const emoWords = c => { const a = []; c.W.filter(w => w.emoji && !E.vague(w.en)).forEach(w => { if (!a.some(x => picClash(x, w))) a.push(w); }); shuffle(c.GW).forEach(w => { if (a.length < 8 && w.emoji && !E.vague(w.en) && !a.some(x => picClash(x, w))) a.push(w); }); return a; };
+  function pickSet(c, pool, n, needEmoji) { const out = []; shuffle(pool).concat(shuffle(c.GW)).forEach(w => { if (out.length < n && (!needEmoji || (w.emoji && !E.vague(w.en))) && !out.some(x => (needEmoji ? picClash : wordConflict)(x, w))) out.push(w); }); return out; }
   M.listenTap = c => { // 카드 6장, 들려주는 차례 5개
     const pic = c.g === 4; let pool = pic ? emoWords(c) : c.W.slice();
     const cards = []; shuffle(pool).forEach(w => { if (cards.length < 6 && !cards.some(x => wordConflict(x, w))) cards.push(w); });
-    if (cards.length < 6) shuffle(c.GW).forEach(w => { if (cards.length < 6 && (!pic || w.emoji) && !cards.some(x => wordConflict(x, w))) cards.push(w); });
+    if (cards.length < 6) shuffle(c.GW).forEach(w => { if (cards.length < 6 && (!pic || (w.emoji && !E.vague(w.en))) && !cards.some(x => (pic ? picClash : wordConflict)(x, w))) cards.push(w); });
     const seq = []; for (let i = 0; i < 6; i++) { let t; do { t = cards[rnd(cards.length)]; } while (seq.length && seq[seq.length - 1] === t); seq.push(t); }
     return { mode: pic ? 'pic' : 'ko', cards, seq };
   };
@@ -171,7 +183,7 @@ function make(C) {
       const pool = emoWords(c);
       for (let r = 0; r < 3; r++) {
         const six = pickSet(c, pool, 6, true); if (six.length < 6) return null;
-        const fi = rnd(6); const other = distract(c, six[fi], 1, true, x => !six.some(y => y.en === x.en))[0] || six[(fi + 1) % 6];
+        const fi = rnd(6); const other = distract(c, six[fi], 1, true, x => !six.some(y => y.en === x.en))[0] || shuffle(six.filter((x, i) => i !== fi))[0];
         rounds.push({ cards: six.map((w, i) => ({ emoji: w.emoji, label: i === fi ? other.en : w.en, fake: i === fi })) });
       }
     } else {
