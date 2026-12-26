@@ -70,6 +70,7 @@ function make(C) {
   K.meanRev = (c, w) => { const d = distract(c, w, c.N - 1); if (d.length < c.N - 1) return null;
     return { kind: 'meanRev', key: 'w:' + w.en, prompt: w.ko, ans: w.en, cards: shuffle([opt(w.en, true)].concat(d.map(x => opt(x.en, false)))) }; };
   K.pic = (c, w) => { if (!w.emoji) return null; const d = distract(c, w, c.N - 1, false, x => !E.near(w.en, x.en)); if (d.length < c.N - 1) return null;
+    if (Math.random() < .6 && d.every(x => x.en.length < w.en.length)) { const l = distract(c, w, 1, false, x => x.en.length >= w.en.length && !E.near(w.en, x.en) && !d.some(y => wordConflict(y, x) || E.near(y.en, x.en)))[0]; if (l) d[d.length - 1] = l; } // 정답만 길면 길이로 찍을 수 있어서, 하나는 정답만큼 긴 낱말로
     return { kind: 'pic', key: 'w:' + w.en, prompt: E.vague(w.en) ? w.ko : '', // 뜻이 바로 안 떠오르는 그림에는 우리말을 붙여요
       big: w.emoji, ans: w.en, cards: shuffle([opt(w.en, true)].concat(d.map(x => opt(x.en, false)))) }; };
   K.first = (c, w) => { const a = w.en; if (!/^[A-Za-z]/.test(a)) return null; const L = lower(a[0]);
