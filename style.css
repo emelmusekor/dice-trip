@@ -280,7 +280,7 @@ body.g6 .node.bonus.lock{background:rgba(255,211,74,.18);color:#ffe9a8}.node .nm
 .card h2.w{color:#b06500}.rk b,.chip .cs,.sitem .pr,.shopstar{color:#a05a00}body.g6 :is(.rk b,.chip .cs,.sitem .pr,.shopstar){color:#ffd34a}
 body.g4 .hits{color:#b85000}body.g6 .hits{color:var(--acc2)}
 .tfb.yes{background:#1f86e8}.tfb.no{background:#e2483a}
-.foot{font-size:15px;gap:6px}.foot a{opacity:1;display:inline-flex;align-items:center;min-height:40px;padding:0 10px}
+.foot{font-size:15px;gap:6px;text-shadow:0 1px 3px rgba(20,10,60,.55)}.foot a{opacity:1;display:inline-flex;align-items:center;min-height:40px;padding:0 10px}
 .rev{display:flex;gap:8px;justify-content:center;align-items:stretch;flex-wrap:wrap;max-width:620px}
 .rev>b{font-size:15px;width:100%;text-align:center}
 .rvi{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid rgba(0,0,0,.18);background:#fff;color:#23180c;border-radius:14px;padding:6px 14px;font-weight:900;font-size:17px;line-height:1.25;min-height:46px;max-width:290px;cursor:pointer}
